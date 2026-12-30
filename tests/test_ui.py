@@ -118,10 +118,10 @@ NATIVE_INIT = r"""
 (function(){
   var R = {};
   window.UNewsNative = {
-    getState: function(){ return window.__state || ''; },
-    setState: function(s){ window.__state = s; },
-    getVersion: function(){ return '1.0.0'; },
-    getVersionCode: function(){ return 1; },
+    getState: function(){ try { return window.__state || localStorage.getItem('__mock_state') || ''; } catch(e){ return window.__state || ''; } },
+    setState: function(s){ window.__state = s; try { localStorage.setItem('__mock_state', s); } catch(e){} },
+    getVersion: function(){ return '1.1.0'; },
+    getVersionCode: function(){ return 2; },
     fetch: function(url, id){
       fetch('/proxy?url=' + encodeURIComponent(url)).then(function(r){ return r.json(); }).then(function(j){
         var ok = j.code >= 200 && j.code < 300;
@@ -179,7 +179,7 @@ def shot(page, name):
 
 
 def get_state(page):
-    raw = page.evaluate("window.__state || localStorage.getItem('UNEWS_STATE_V1') || '{}'")
+    raw = page.evaluate("window.__state || localStorage.getItem('__mock_state') || localStorage.getItem('UNEWS_STATE_V1') || '{}'")
     try:
         return json.loads(raw)
     except Exception:
@@ -198,7 +198,9 @@ def main():
         page = ctx.new_page()
         page.add_init_script(NATIVE_INIT)
         errors = []
+        console_errors = []
         page.on("pageerror", lambda e: errors.append("PAGEERROR: " + str(e)))
+        page.on("console", lambda m: console_errors.append(m.text) if (m.type == "error" and "Failed to load resource" not in m.text and "net::ERR" not in m.text) else None)
         page.goto(BASE)
         try:
             wait_cards(page, 45000, 10)
@@ -226,8 +228,12 @@ def main():
         check("홈: 카드 썸네일 표시", info["cardThumbImgs"] >= 1, info["cardThumbImgs"])
         check("홈: 한줄 요약 표시", info["summaries"] >= 1, info["summaries"])
         check("홈: 비슷한 기사 묶기 배지 표시", info["clusterBadges"] >= 1, info["clusterBadges"])
-        check("홈: 카테고리 탭 8개", info["cats"] == 8, info["cats"])
+        check("홈: 카테고리 탭 9개(정치 포함)", info["cats"] == 9, info["cats"])
         check("홈: 기본 구독 키워드 칩(경제·AI)", info["kwChips"] == 2, info["kwChips"])
+        hero_title_all = page.inner_text("#heroTitle")
+        check("홈: 주요뉴스 제목이 전체 탭에 맞음", "전체" in hero_title_all and page.get_attribute(".hero-sec", "data-cat") == "all", hero_title_all)
+        cat_labels = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.textContent)")
+        check("홈: 카테고리 순서 기본값(…헤드라인·정치·경제…)", cat_labels[:5] == ["전체", "키워드", "지역뉴스", "헤드라인", "정치"] and "경제" in cat_labels, cat_labels)
         shot(page, "01_home_light.png")
 
         # 캐러셀: 두 번째 슬라이드로 스크롤 → 점 동기화
@@ -300,6 +306,8 @@ def main():
             srcs: Array.from(new Set(Array.from(document.querySelectorAll('#feedList .src-badge')).map(e => e.textContent))) })""")
         check("경제 탭: 기사 로드", biz["cards"] >= 5, biz)
         check("경제 탭: 경제 소스(구글/SBS/한겨레/매일경제/연합) 포함", any(s in biz["srcs"] for s in ["구글", "SBS", "매일경제", "연합", "한겨레"]), biz["srcs"])
+        check("경제 탭: 주요뉴스 제목이 탭에 맞게 바뀜", "경제" in page.inner_text("#heroTitle") and page.get_attribute(".hero-sec", "data-cat") == "biz", page.inner_text("#heroTitle"))
+        check("경제 탭: 주요뉴스 캐러셀 스크롤 왼쪽으로 리셋", page.evaluate("document.getElementById('heroTrack').scrollLeft") == 0)
         shot(page, "03_biz.png")
 
         # 카테고리: 스포츠
@@ -310,6 +318,27 @@ def main():
             check("스포츠 탭 로드", False, e)
         sp = page.evaluate("document.querySelectorAll('#feedList .card').length")
         check("스포츠 탭: 기사 로드", sp >= 3, sp)
+        check("스포츠 탭: 주요뉴스 제목이 탭에 맞게 바뀜", "스포츠" in page.inner_text("#heroTitle"), page.inner_text("#heroTitle"))
+
+        # 카테고리: 정치 (v1.1.0 신규)
+        page.click(".cat-chip[data-cat='politics']")
+        try:
+            wait_cards(page, 40000, 5)
+        except Exception as e:
+            check("정치 탭 로드", False, e)
+        page.wait_for_timeout(500)
+        pol = page.evaluate("""() => ({ cards: document.querySelectorAll('#feedList .card').length,
+            srcs: Array.from(new Set(Array.from(document.querySelectorAll('#feedList .src-badge')).map(e => e.textContent))),
+            titles: Array.from(document.querySelectorAll('#feedList .card-title')).slice(0, 5).map(e => e.textContent),
+            imgs: Array.from(document.querySelectorAll('#feedList .thumb img')).filter(i => i.complete && i.naturalWidth > 0).length,
+            heroTitle: document.getElementById('heroTitle') ? document.getElementById('heroTitle').textContent : '',
+            heroCat: document.querySelector('.hero-sec') ? document.querySelector('.hero-sec').getAttribute('data-cat') : '' })""")
+        check("정치 탭: 실제 정치 기사 로드(5건 이상)", pol["cards"] >= 5, pol)
+        check("정치 탭: 정치 소스(연합/SBS/한겨레/다음/구글) 포함", any(s in pol["srcs"] for s in ["연합", "SBS", "한겨레", "다음", "구글"]) and len(pol["srcs"]) >= 2, pol["srcs"])
+        check("정치 탭: 기사 제목에 실제 내용 있음", len([t for t in pol["titles"] if len(t.strip()) >= 8]) >= 3, pol["titles"])
+        check("정치 탭: 주요뉴스 제목·data-cat이 정치에 맞음", "정치" in pol["heroTitle"] and pol["heroCat"] == "politics", (pol["heroTitle"], pol["heroCat"]))
+        check("정치 탭: 카드 썸네일 이미지 로드", pol["imgs"] >= 1, pol["imgs"])
+        shot(page, "15_politics.png")
 
         # 전체로 돌아가기
         page.click(".cat-chip[data-cat='all']")
@@ -317,6 +346,69 @@ def main():
             wait_cards(page, 30000, 5)
         except Exception as e:
             check("전체 탭 복귀", False, e)
+
+        # ══════════════════════════════════════════════════════════
+        # v1.1.0 — 상단 카테고리 탭 길게 눌러 드래그 순서 변경
+        # ══════════════════════════════════════════════════════════
+        page.wait_for_timeout(300)
+        order0 = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
+        box_reg = page.locator(".cat-chip[data-cat='region']").bounding_box()
+        box_all = page.locator(".cat-chip[data-cat='all']").bounding_box()
+        page.mouse.move(box_reg["x"] + box_reg["width"] / 2, box_reg["y"] + box_reg["height"] / 2)
+        page.mouse.down()
+        page.wait_for_timeout(150)
+        early_drag = page.locator(".cat-chip.dragging").count() == 1
+        page.wait_for_timeout(320)
+        drag_started = page.evaluate("!!document.querySelector('.cat-chip.dragging') && document.body.classList.contains('cat-dragging')")
+        check("상단 탭: 350ms 길게 누르면 드래그 상태로 전환", drag_started and not early_drag, (drag_started, early_drag))
+        dstyle = page.evaluate("(()=>{var c=document.querySelector('.cat-chip.dragging');if(!c)return null;var s=getComputedStyle(c);return {anim:s.animationName, tf:s.transform, sh:s.boxShadow};})()")
+        check("상단 탭: 드래그 중 떠오름(scale)+흔들림(wiggle)+그림자", bool(dstyle) and dstyle["anim"] == "catWiggle" and "matrix" in dstyle["tf"] and dstyle["sh"] not in ("", "none"), dstyle)
+        shot(page, "16_cat_drag_active.png")
+        tx = box_all["x"] + 6
+        ty = box_reg["y"] + box_reg["height"] / 2
+        page.mouse.move(tx, ty, steps=8)
+        page.wait_for_timeout(120)
+        page.mouse.up()
+        page.wait_for_timeout(400)
+        order1 = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
+        st = get_state(page)
+        check("상단 탭: 길게 눌러 드래그로 순서 변경됨", order1 != order0 and order1[0] == "region" and order1[1] == "all", (order0, order1))
+        check("상단 탭: 바뀐 순서가 state.cats에 저장됨", [c["id"] for c in st.get("cats", [])][:2] == ["region", "all"], st.get("cats"))
+        check("상단 탭: 드래그 후 드래그 상태 해제", page.locator(".cat-chip.dragging").count() == 0 and not page.evaluate("document.body.classList.contains('cat-dragging')"))
+        check("상단 탭: 길게 드래그해도 카테고리는 바뀌지 않음", page.evaluate("document.querySelector('.cat-chip.on').getAttribute('data-cat')") == "all")
+        # 새로고침 후에도 유지
+        page.reload()
+        page.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length === 9", timeout=15000)
+        page.wait_for_timeout(300)
+        order2 = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
+        check("상단 탭: 새로고침 후에도 바뀐 순서 유지", order2 == order1, (order1, order2))
+
+        # 짧은 탭(카테고리 전환)은 그대로 동작
+        page.click(".cat-chip[data-cat='kw']")
+        page.wait_for_timeout(350)
+        active_after_tap = page.evaluate("document.querySelector('.cat-chip.on').getAttribute('data-cat')")
+        order_after_tap = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
+        check("상단 탭: 짧은 탭은 기존처럼 카테고리 전환", active_after_tap == "kw" and order_after_tap == order2, (active_after_tap, order_after_tap))
+        # 빠른 가로 밀기(스와이프)는 드래그로 오인하지 않음 + 가로 스크롤 유지
+        page.evaluate("document.getElementById('catbar').scrollLeft = 0")
+        box_kw = page.locator(".cat-chip[data-cat='kw']").bounding_box()
+        page.mouse.move(box_kw["x"] + box_kw["width"] / 2, box_kw["y"] + box_kw["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(box_kw["x"] + box_kw["width"] / 2 - 60, box_kw["y"] + box_kw["height"] / 2, steps=4)
+        page.mouse.up()
+        page.wait_for_timeout(200)
+        check("상단 탭: 바로 민 스와이프는 드래그로 오인하지 않음", page.evaluate("!document.querySelector('.cat-chip.dragging')") and page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))") == order2)
+        page.mouse.move(195, box_kw["y"] + box_kw["height"] / 2)
+        page.mouse.wheel(140, 0)
+        page.wait_for_timeout(300)
+        sl = page.evaluate("document.getElementById('catbar').scrollLeft")
+        check("상단 탭: 가로 스크롤은 그대로 동작(순서 유지)", sl > 0 and page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))") == order2, sl)
+        page.click(".cat-chip[data-cat='all']")
+        try:
+            wait_cards(page, 25000, 2)
+        except Exception:
+            pass
+        page.wait_for_timeout(200)
 
         # 키워드 관리
         page.click("[data-act='open-keywords']")
@@ -404,14 +496,75 @@ def main():
         page.click("#tabbar [data-act='tab'][data-tab='settings']")
         page.wait_for_selector(".set-sec", timeout=3000)
         sw_count = page.locator(".switch").count()
-        check("설정: 소스 6 + 기능 9 스위치", sw_count == 15, sw_count)
+        check("설정: 소스 6 + 기능 10 스위치", sw_count == 16, sw_count)
         for label in ["새 기사 알림", "방해 금지 시간", "비슷한 뉴스 묶어보기", "썸네일 사진 표시", "Wi-Fi에서만 자동 새로고침",
                       "읽은 기사 흐리게 표시", "다크 모드", "큰 글씨 모드", "제외어(뮤트 키워드) 필터", "검색 주기",
-                      "구독 키워드 관리", "지역뉴스 선택", "백업 내보내기", "백업 불러오기", "U-뉴스 앱 공유하기", "업데이트 확인"]:
+                      "구독 키워드 관리", "지역뉴스 선택", "카테고리 순서 · 표시 관리", "앱 시작 시 업데이트 확인",
+                      "백업 내보내기", "백업 불러오기", "U-뉴스 앱 공유하기", "업데이트 확인"]:
             if label not in page.inner_text("#view"):
                 check("설정 항목: " + label, False)
         check("설정: 필수 토글·항목 모두 표시", True)
+        check("설정: 앱 시작 시 업데이트 확인 기본 ON", page.get_attribute(".switch[data-key='autoUpdate']", "aria-checked") == "true")
         shot(page, "07_settings_light.png")
+
+        # ══════════════════════════════════════════════════════════
+        # v1.1.0 — 설정 → 카테고리 순서 · 표시 관리 (≡ 드래그 / ON·OFF / ▲▼ / 되돌리기)
+        # ══════════════════════════════════════════════════════════
+        page.click("[data-act='open-cats']")
+        page.wait_for_selector("#catModalList .cat-row", timeout=3000)
+        rows0 = page.evaluate("Array.from(document.querySelectorAll('#catModalList .cat-row')).map(r=>r.getAttribute('data-cat-id'))")
+        check("카테고리 관리: 9개 행 + 전체는 항상 표시(끌 수 없음)", len(rows0) == 9 and page.locator(".cat-row[data-cat-id='all'] .cat-always").count() == 1 and page.locator(".cat-row[data-cat-id='all'] .switch").count() == 0, rows0)
+        check("카테고리 관리: 각 행에 ≡ 손잡이·▲▼ 화살표", page.locator("#catModalList .cat-handle").count() == 9 and page.locator("#catModalList .cat-arrow.up").count() == 9 and page.locator("#catModalList .cat-arrow.down").count() == 9)
+        shot(page, "17_cat_modal.png")
+        h_sp = page.locator(".cat-row[data-cat-id='sports'] .cat-handle").bounding_box()
+        r_top = page.locator(".cat-row[data-cat-id='region']").bounding_box()
+        page.mouse.move(h_sp["x"] + h_sp["width"] / 2, h_sp["y"] + h_sp["height"] / 2)
+        page.mouse.down()
+        page.wait_for_timeout(60)
+        check("카테고리 관리: 손잡이 누르는 즉시 드래그(행 떠오름)", page.locator(".cat-row.dragging").count() == 1)
+        page.mouse.move(h_sp["x"] + h_sp["width"] / 2, r_top["y"] + 4, steps=10)
+        page.wait_for_timeout(100)
+        page.mouse.up()
+        page.wait_for_timeout(400)
+        rows1 = page.evaluate("Array.from(document.querySelectorAll('#catModalList .cat-row')).map(r=>r.getAttribute('data-cat-id'))")
+        st = get_state(page)
+        check("카테고리 관리: ≡ 드래그로 순서 변경(스포츠→맨 위)", rows1[0] == "sports" and rows1 != rows0, (rows0, rows1))
+        check("카테고리 관리: 바뀐 순서 state.cats에 저장", [c["id"] for c in st.get("cats", [])][0] == "sports", st.get("cats"))
+        # 스위치로 숨김/표시
+        page.click("#catModalList [data-act='cat-toggle'][data-id='society']")
+        page.wait_for_timeout(300)
+        st = get_state(page)
+        soc = [c for c in st.get("cats", []) if c["id"] == "society"]
+        check("카테고리 관리: 스위치 OFF → 숨김 저장", bool(soc) and soc[0]["on"] is False, soc)
+        page.click("#modalRoot .sheet-head [data-act='close-modal']")
+        page.wait_for_timeout(250)
+        page.click("#tabbar [data-act='tab'][data-tab='home']")
+        page.wait_for_timeout(350)
+        home_cats = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
+        check("카테고리 관리: 숨긴 카테고리는 홈 탭에서 빠짐", "society" not in home_cats and len(home_cats) == 8 and home_cats[0] == "sports", home_cats)
+        # 새로고침 후 숨김·순서 유지
+        page.reload()
+        page.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length >= 1", timeout=15000)
+        page.wait_for_timeout(300)
+        home_cats2 = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
+        check("카테고리 관리: 새로고침 후 숨김·순서 유지", home_cats2 == home_cats, (home_cats, home_cats2))
+        # 설정 → 다시 열어 ▼ 버튼·기본 순서로 되돌리기
+        page.click("#tabbar [data-act='tab'][data-tab='settings']")
+        page.wait_for_timeout(300)
+        page.click("[data-act='open-cats']")
+        page.wait_for_selector("#catModalList .cat-row", timeout=3000)
+        page.click("#catModalList .cat-row[data-cat-id='sports'] .cat-arrow.down")
+        page.wait_for_timeout(300)
+        rows2 = page.evaluate("Array.from(document.querySelectorAll('#catModalList .cat-row')).map(r=>r.getAttribute('data-cat-id'))")
+        check("카테고리 관리: ▼ 버튼으로 한 칸 아래 이동", rows2[0] == "region" and rows2[1] == "sports", rows2)
+        page.click("[data-act='cats-reset']")
+        page.wait_for_timeout(400)
+        rows3 = page.evaluate("Array.from(document.querySelectorAll('#catModalList .cat-row')).map(r=>r.getAttribute('data-cat-id'))")
+        st = get_state(page)
+        check("카테고리 관리: 기본 순서로 되돌리기(정치 포함 9개 모두 표시)", rows3 == ["all", "kw", "region", "head", "politics", "biz", "tech", "society", "sports"] and all(c["on"] for c in st.get("cats", [])), (rows3, st.get("cats")))
+        page.click("#modalRoot .sheet-head [data-act='close-modal']")
+        page.wait_for_timeout(250)
+        page.wait_for_selector(".set-sec", timeout=3000)
 
         # 다크 모드
         page.click(".switch[data-key='dark']")
@@ -468,6 +621,10 @@ def main():
         page.click(".switch[data-key='muteFilter']")
         page.wait_for_timeout(400)
         page.click("#tabbar [data-act='tab'][data-tab='home']")
+        try:
+            page.wait_for_function("!document.querySelector('.refresh.spin') && document.querySelectorAll('#feedList .card').length >= 1 && !document.querySelector('.skel')", timeout=40000)
+        except Exception:
+            pass
         page.wait_for_timeout(300)
         titles_has = page.evaluate("Array.from(document.querySelectorAll('.card-title')).some(e => e.textContent.includes('쿠바'))")
         check("설정: 제외어 필터 → 해당 기사 숨김", not titles_has)
@@ -504,6 +661,7 @@ def main():
             try:
                 data = json.loads(exp["c"])
                 ok_exp = data.get("app") == "U-뉴스" and len(data.get("scraps", [])) == 1 and len(data.get("keywords", [])) >= 2
+                ok_exp = ok_exp and len(data.get("cats", [])) == 9 and any(c.get("id") == "politics" for c in data.get("cats", []))
             except Exception:
                 ok_exp = False
         check("설정: 백업 내보내기(JSON에 스크랩·설정 포함)", ok_exp, str(exp)[:200])
@@ -515,26 +673,26 @@ def main():
         check("설정: 앱 공유하기(APK·아이폰 링크 포함)",
               bool(shared) and "releases/download" in shared["x"] and "kimtaeyoun0917.github.io/u-news" in shared["x"], shared)
 
-        # 업데이트 확인(가짜 v1.0.1 릴리스)
+        # 업데이트 확인(가짜 v1.2.0 릴리스)
         MOCK_RELEASE["on"] = True
         MOCK_RELEASE["data"] = {
-            "tag_name": "v1.0.1",
-            "name": "U-뉴스 v1.0.1",
+            "tag_name": "v1.2.0",
+            "name": "U-뉴스 v1.2.0",
             "body": "• 새 기능: 테스트용 업데이트\n• 버그 수정",
-            "html_url": "https://github.com/Kimtaeyoun0917/u-news/releases/tag/v1.0.1",
-            "assets": [{"name": "UNews_v1.0.1.apk", "size": 210000, "browser_download_url": "https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.0.1/UNews_v1.0.1.apk"}]
+            "html_url": "https://github.com/Kimtaeyoun0917/u-news/releases/tag/v1.2.0",
+            "assets": [{"name": "UNews_v1.2.0.apk", "size": 210000, "browser_download_url": "https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.2.0/UNews_v1.2.0.apk"}]
         }
         page.click("[data-act='check-update']")
-        page.wait_for_function("document.body.innerText.includes('새 버전 v1.0.1')", timeout=8000)
+        page.wait_for_function("document.body.innerText.includes('새 버전 v1.2.0')", timeout=8000)
         shot(page, "11_update_modal.png")
         page.click("[data-act='do-update']")
         page.wait_for_function("window.__download && window.__unewsDownload !== undefined", timeout=3000)
         page.wait_for_function("document.body.innerText.includes('설치 화면 다시 열기')", timeout=5000)
-        check("업데이트: APK 다운로드 시작 + 진행", page.evaluate("!!window.__download && window.__download.u.indexOf('UNews_v1.0.1.apk') > 0"))
+        check("업데이트: APK 다운로드 시작 + 진행", page.evaluate("!!window.__download && window.__download.u.indexOf('UNews_v1.2.0.apk') > 0"))
         shot(page, "12_update_done.png")
         page.click("[data-act='install-again']")
         page.wait_for_timeout(150)
-        check("업데이트: 다운로드 후 설치 화면 호출", page.evaluate("window.__installAgain === 'UNews_v1.0.1.apk'"))
+        check("업데이트: 다운로드 후 설치 화면 호출", page.evaluate("window.__installAgain === 'UNews_v1.2.0.apk'"))
         page.click("#modalRoot .sheet-head [data-act='close-modal']")
         MOCK_RELEASE["on"] = False
 
@@ -559,7 +717,7 @@ def main():
         page.wait_for_timeout(100)
         back2 = page.evaluate("window.__unewsBack()")
         page.wait_for_timeout(100)
-        check("뒤로가기: 홈 탭으로 이동", back2 is True and page.locator(".cat-chip").count() == 8, back2)
+        check("뒤로가기: 홈 탭으로 이동", back2 is True and page.locator(".cat-chip").count() == 9, back2)
         back3 = page.evaluate("window.__unewsBack()")
         check("뒤로가기: 홈 맨 위에서는 앱이 처리(false)", back3 is False, back3)
 
@@ -570,9 +728,64 @@ def main():
         page.wait_for_function("JSON.parse(window.__state).keywords.length === 1", timeout=5000)
         st = get_state(page)
         check("설정: 백업 불러오기 복원", st["keywords"][0]["text"] == "테스트", st["keywords"])
+        check("설정: 예전 백업(v1.0.0, cats 없음) 불러오면 새 ‘정치’가 자동 삽입됨", len(st.get("cats", [])) == 9 and any(c.get("id") == "politics" and c.get("on") for c in st.get("cats", [])), st.get("cats"))
 
         check("네이티브 모드: 페이지 오류 없음", len(errors) == 0, errors[:5])
+        check("네이티브 모드: 콘솔 JS 오류 없음", len(console_errors) == 0, console_errors[:5])
         ctx.close()
+
+        # ══════════════════════════════════════════════════════════
+        # 1-b) v1.1.0 — 앱 시작 시 자동 업데이트 확인 → 홈 상단 배너 → 업데이트
+        # ══════════════════════════════════════════════════════════
+        MOCK_RELEASE["on"] = True
+        MOCK_RELEASE["data"] = {
+            "tag_name": "v1.2.0",
+            "name": "U-뉴스 v1.2.0",
+            "body": "• 자동 업데이트 배너 테스트\n• 카테고리 드래그 순서 변경",
+            "html_url": "https://github.com/Kimtaeyoun0917/u-news/releases/tag/v1.2.0",
+            "assets": [{"name": "UNews_v1.2.0.apk", "size": 120000, "browser_download_url": "https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.2.0/UNews_v1.2.0.apk"}]
+        }
+        ctxB = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageB = ctxB.new_page()
+        pageB.add_init_script(NATIVE_INIT)
+        errsB = []
+        pageB.on("pageerror", lambda e: errsB.append("PAGEERROR: " + str(e)))
+        pageB.goto(BASE)
+        banner_ok = False
+        try:
+            pageB.wait_for_selector("#updBanner[data-type='native']", timeout=8000)
+            banner_ok = True
+        except Exception:
+            pass
+        banner_text = pageB.inner_text("#updBanner") if banner_ok else ""
+        check("자동 업데이트: 앱 시작 직후 설정 없이 홈 상단 배너 표시", banner_ok and "새 버전 v1.2.0" in banner_text and "업데이트" in banner_text, banner_text)
+        check("자동 업데이트: 배너가 홈 탭(#view) 맨 위에 있음", banner_ok and pageB.evaluate("document.querySelector('#view').firstElementChild.id") == "updBanner")
+        shot(pageB, "18_update_banner.png")
+        if banner_ok:
+            pageB.click("#updBanner [data-act='banner-update']")
+            pageB.wait_for_selector("#modalRoot .sheet", timeout=3000)
+            modal_txt = pageB.inner_text("#modalRoot")
+            check("자동 업데이트: 배너 [업데이트] → 변경사항 모달", "새 버전 v1.2.0" in modal_txt and pageB.locator("[data-act='do-update']").count() == 1, modal_txt[:160])
+            pageB.click("#modalRoot [data-act='do-update']")
+            pageB.wait_for_function("window.__download && window.__download.u.indexOf('UNews_v1.2.0.apk') > 0", timeout=4000)
+            pageB.wait_for_function("document.body.innerText.includes('설치 화면 다시 열기')", timeout=5000)
+            pageB.click("#modalRoot [data-act='install-again']")
+            pageB.wait_for_timeout(200)
+            check("자동 업데이트: 다운로드 → 설치 화면 호출", pageB.evaluate("window.__installAgain === 'UNews_v1.2.0.apk'"))
+            pageB.click("#modalRoot .sheet-head [data-act='close-modal']")
+            pageB.wait_for_timeout(250)
+            # '나중에' 닫기 → 같은 버전은 다시 안 띄움
+            pageB.reload()
+            pageB.wait_for_selector("#updBanner", timeout=8000)
+            pageB.click("#updBanner [data-act='banner-later']")
+            pageB.wait_for_timeout(300)
+            check("자동 업데이트: [나중에] 누르면 배너 닫힘", pageB.locator("#updBanner").count() == 0)
+            pageB.reload()
+            pageB.wait_for_timeout(1600)
+            check("자동 업데이트: [나중에] 한 버전은 다시 안 띄움", pageB.locator("#updBanner").count() == 0)
+        check("자동 업데이트: 페이지 오류 없음", len(errsB) == 0, errsB[:3])
+        ctxB.close()
+        MOCK_RELEASE["on"] = False
 
         # ══════════════════════════════════════════════════════════
         # 2) 웹/아이폰 모드 — 브리지 없이 실제 공개 프록시로 라이브 확인
@@ -582,10 +795,8 @@ def main():
             page2 = ctx2.new_page()
             errors2 = []
             page2.on("pageerror", lambda e: errors2.append("PAGEERROR: " + str(e)))
-            page2.add_init_script("""() => {
-              if (!localStorage.getItem('UNEWS_STATE_V1')) {
-                localStorage.setItem('UNEWS_STATE_V1', JSON.stringify({v:1, keywords:[], regions:[], settings:{interval:0}, sources:{google:true,daum:true,yonhap:true,sbs:true,hani:true,mk:true}}));
-              }
+            page2.add_init_script("""if (!localStorage.getItem('UNEWS_STATE_V1')) {
+              localStorage.setItem('UNEWS_STATE_V1', JSON.stringify({v:1, keywords:[{text:'경제', on:true}], regions:[{name:'대전 서구', query:'대전 서구', on:true}], settings:{interval:0}, sources:{google:true,daum:true,yonhap:true,sbs:true,hani:true,mk:true}}));
             }""")
             page2.goto(BASE)
             web_ok = False
@@ -615,6 +826,53 @@ def main():
             page2.wait_for_selector(".guide-box", timeout=3000)
             check("웹 모드: 아이폰 홈 화면에 추가 안내 표시", "아이폰 홈 화면에 추가하는 방법" in page2.inner_text("#view"))
             shot(page2, "14_web_mode_settings.png")
+
+            # ── v1.1.0: 탭별 주요뉴스(캐러셀) 전환 + 웹 모드 사진 로드 ──
+            page2.click("#tabbar [data-act='tab'][data-tab='home']")
+            page2.wait_for_timeout(300)
+
+            def web_img_stats():
+                return page2.evaluate("""() => {
+                  const ok = (sel) => Array.from(document.querySelectorAll(sel)).filter(i => i.complete && i.naturalWidth > 0).length;
+                  return { heroOk: ok('#heroTrack .hero-img'), cardOk: ok('#feedList .thumb img'),
+                           heroImgs: document.querySelectorAll('#heroTrack .hero-img').length,
+                           cardImgs: document.querySelectorAll('#feedList .thumb img').length,
+                           heroTitle: document.getElementById('heroTitle') ? document.getElementById('heroTitle').textContent : '',
+                           heroCat: document.querySelector('.hero-sec') ? document.querySelector('.hero-sec').getAttribute('data-cat') : '',
+                           cards: document.querySelectorAll('#feedList .card').length };
+                }""")
+
+            def check_web_tab(cat, title_kw, shot_name, min_cards=3):
+                page2.click(".cat-chip[data-cat='%s']" % cat)
+                try:
+                    page2.wait_for_function("(kw) => { const t = document.getElementById('heroTitle'); return t && t.textContent.includes(kw); }", arg=title_kw, timeout=5000)
+                except Exception:
+                    pass
+                try:
+                    page2.wait_for_function("(n) => document.querySelectorAll('#feedList .card').length >= n && !document.querySelector('#feedList .skel')", arg=min_cards, timeout=90000)
+                except Exception:
+                    page2.click("[data-act='refresh']")
+                    try:
+                        page2.wait_for_function("(n) => document.querySelectorAll('#feedList .card').length >= n && !document.querySelector('#feedList .skel')", arg=min_cards, timeout=90000)
+                    except Exception:
+                        pass
+                # 사진 보충(r.jina.ai 원문 마크다운) 은 시간이 조금 걸린다
+                try:
+                    page2.wait_for_function("() => { const ok = (sel) => Array.from(document.querySelectorAll(sel)).filter(i => i.complete && i.naturalWidth > 0).length; return ok('#heroTrack .hero-img') >= 1 && ok('#feedList .thumb img') >= 1; }", timeout=120000)
+                except Exception:
+                    pass
+                stt = web_img_stats()
+                check("웹 모드 [%s] 탭: 주요뉴스 제목이 탭에 맞게 바뀜" % cat, title_kw in stt["heroTitle"] and stt["heroCat"] == cat, stt)
+                check("웹 모드 [%s] 탭: 캐러셀·카드 실제 이미지 로드(naturalWidth>0)" % cat, stt["heroOk"] >= 1 and stt["cardOk"] >= 1, stt)
+                shot(page2, shot_name)
+                return stt
+
+            wt0 = web_img_stats()
+            check("웹 모드: 전체 탭 주요뉴스 제목", "전체" in wt0["heroTitle"], wt0["heroTitle"])
+            wt_region = check_web_tab("region", "대전 서구", "19_web_region.png")
+            wt_pol = check_web_tab("politics", "정치", "20_web_politics.png")
+            wt_biz = check_web_tab("biz", "경제", "21_web_economy.png")
+            check("웹 모드: 탭마다 주요뉴스 제목이 서로 다르게 바뀜", len({wt0["heroTitle"], wt_region["heroTitle"], wt_pol["heroTitle"], wt_biz["heroTitle"]}) == 4, [wt0["heroTitle"], wt_region["heroTitle"], wt_pol["heroTitle"], wt_biz["heroTitle"]])
             check("웹 모드: 페이지 오류 없음", len(errors2) == 0, errors2[:5])
             ctx2.close()
 
@@ -622,10 +880,8 @@ def main():
             ctx3 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
             page3 = ctx3.new_page()
             page3.route("**api.rss2json.com/**", lambda route: route.abort())
-            page3.add_init_script("""() => {
-              if (!localStorage.getItem('UNEWS_STATE_V1')) {
-                localStorage.setItem('UNEWS_STATE_V1', JSON.stringify({v:1, keywords:[], regions:[], settings:{interval:0}, sources:{google:true,daum:true,yonhap:true,sbs:true,hani:true,mk:true}}));
-              }
+            page3.add_init_script("""if (!localStorage.getItem('UNEWS_STATE_V1')) {
+              localStorage.setItem('UNEWS_STATE_V1', JSON.stringify({v:1, keywords:[], regions:[], settings:{interval:0}, sources:{google:true,daum:true,yonhap:true,sbs:true,hani:true,mk:true}}));
             }""")
             page3.goto(BASE)
             fb_ok = False

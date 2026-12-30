@@ -6,7 +6,7 @@
 
 | 구분 | 주소 |
 |---|---|
-| 🤖 **안드로이드 APK (v1.0.0)** | [UNews_v1.0.0.apk 내려받기](https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.0.0/UNews_v1.0.0.apk) · [릴리스 페이지](https://github.com/Kimtaeyoun0917/u-news/releases/latest) |
+| 🤖 **안드로이드 APK (v1.1.0)** | [UNews_v1.1.0.apk 내려받기](https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.1.0/UNews_v1.1.0.apk) · [릴리스 페이지](https://github.com/Kimtaeyoun0917/u-news/releases/latest) |
 | 📱 **아이폰 · PC 웹 (PWA)** | <https://kimtaeyoun0917.github.io/u-news/> — Safari에서 **공유 → 홈 화면에 추가** |
 | 💻 **소스** | <https://github.com/Kimtaeyoun0917/u-news> |
 
@@ -19,7 +19,10 @@
 
 ### 홈 — 뉴스
 - **주요뉴스 캐러셀**: 맨 위에서 큰 사진과 헤드라인을 가로로 넘겨 봅니다(페이지 점 표시, 스와이프·마우스 끌기 지원).
-- **카테고리**: `전체` · `키워드` · `지역뉴스` · `헤드라인` · `경제` · `IT·과학` · `사회` · `스포츠`
+  - **탭마다 맞는 주요뉴스**: 탭을 바꾸면 캐러셀 제목·기사가 그 탭에 맞게 바뀝니다(`전체 주요뉴스`, `대전 서구 주요뉴스`, `정치 주요뉴스`, `경제 주요뉴스` …). 사진이 있는 기사를 앞자리에 배치하고, 사진이 없거나 로드하지 못한 기사는 큰 빈 박스 대신 깔끔한 소스 배지·타이포그래피 카드로 보여줍니다.
+- **카테고리**: `전체` · `키워드` · `지역뉴스` · `헤드라인` · `정치` · `경제` · `IT·과학` · `사회` · `스포츠`
+  - **눌러서 드래그해 순서 변경**: 상단 카테고리 탭을 약 0.35초 **길게 누른 채 좌우로 끌면** 탭이 살짝 떠올라 흔들리며(다른 탭들이 비켜 주고) 놓는 즉시 순서가 저장됩니다. 짧게 탭하면 기존처럼 카테고리 전환, 바로 밀면 가로 스크롤.
+  - **설정 → 카테고리 순서 · 표시 관리**: 각 행의 `≡` 손잡이를 위아래로 끌어 순서 변경, 스위치로 표시/숨김, ▲▼ 버튼, `기본 순서로 되돌리기`. `전체`는 항상 표시. 순서·표시는 저장되어 새로고침·재실행 후에도 유지됩니다(v1.0.0 사용자 데이터에 `정치`가 없으면 자동 삽입).
 - **구독 키워드**: 여러 단어를 켜고 끄며 추가/삭제. 인기 추천 키워드 칩 제공.
 - **지역뉴스**: 전국 17개 시·도와 주요 시·군·구(대전 5개 구, 서울 주요 구, 경기 주요 시 등)를 **다중 선택**하면
   지역별 뉴스 쿼리를 자동으로 만들어 모읍니다. (예: `대전 서구`, `대전 유성구`)
@@ -58,6 +61,7 @@
 | 백업 · 복원 | 스크랩·설정·키워드·지역을 JSON으로 내보내기(공유) / 불러오기 |
 | 앱 공유하기 | Android APK 링크 + 아이폰 웹 링크를 공유 시트로 |
 | 업데이트 확인 | GitHub 최신 릴리스 조회 → 새 버전이면 변경사항 안내 → APK 다운로드(진행률) → 설치 화면 |
+| 앱 시작 시 업데이트 확인 (기본 ON) | 앱을 열 때 백그라운드로 최신 릴리스를 확인해, 새 버전이 있으면 **홈 맨 위 배너**(`새 버전 vX.X.X가 나왔어요! [업데이트] [나중에]`)로 알려줍니다. [업데이트] → 변경사항 → 다운로드 진행률 → 설치 화면. 웹/아이폰(PWA)은 새 서비스 워커가 준비되면 `새 버전이 있어요 · [업데이트]` 배너를 띄우고 누르면 즉시 최신 화면으로 바뀝니다. |
 
 ---
 
@@ -67,8 +71,8 @@
 
 | 소스 | 방식 | 확인 결과 |
 |---|---|---|
-| **구글 뉴스** | RSS `news.google.com/rss` (검색·주제별 헤드라인) | ✅ 안정적. 키워드·지역 검색, 경제/IT·과학/사회/스포츠 주제 피드. 썸네일·요약은 RSS에 없어 원문 페이지에서 보충 |
-| **다음 뉴스** | HTML — `news.daum.net` 헤드라인, `m.search.daum.net` 키워드 검색(최신순) | ✅ 동작. 썸네일·요약·언론사·시각 파싱. (다음 뉴스 RSS 주소 `news.daum.net/rss/*`·`feed.daum.net`은 404/없음 → HTML 사용) |
+| **구글 뉴스** | RSS `news.google.com/rss` (검색·주제별 헤드라인) | ✅ 안정적. 키워드·지역 검색, 경제/IT·과학/사회/스포츠/**정치**(`topic=POLITICS`) 주제 피드. RSS에 썸네일·요약이 없어 원문에서 보충 |
+| **다음 뉴스** | HTML — `news.daum.net` 헤드라인, `news.daum.net/politics` **정치**, `m.search.daum.net` 키워드 검색(최신순) | ✅ 동작. 썸네일·요약·언론사·시각 파싱(검색 결과 링크가 `cp.news.search.daum.net/p/…` 형식으로 바뀐 것 반영). 지운·키워드 탭에서 구글 뉴스보다 우선 병합 |
 | **연합뉴스** | RSS `yna.co.kr/rss/{news,politics,economy,industry,society,international,sports,culture,health}.xml` | ✅ 동작. 요약·`media:content` 썸네일 포함 |
 | **SBS** | RSS `news.sbs.co.kr/news/SectionRssFeed.do?sectionId=01/02/03/07/08/09` (정치·경제·사회·국제·문화·스포츠) | ✅ 동작. 요약·썸네일 포함 |
 | **한겨레** | RSS `hani.co.kr/rss/`, `politics/`, `economy/`, `society/`, `sports/`, `science/` | ✅ 동작. 설명 안의 이미지에서 썸네일 추출 |
@@ -86,13 +90,13 @@
 브라우저는 다른 사이트의 RSS·HTML을 CORS 때문에 직접 읽을 수 없습니다. 그래서 안드로이드 앱은
 기기에서 직접(HttpURLConnection) 받지만, **웹/아이폰 모드**에서는 공개 프록시를 거칩니다.
 
-1. **rss2json** (`api.rss2json.com`) — RSS → JSON. 가장 빠름(무료 사용 한도 있음, 429가 나면 잠시 뒤 재시도)
+1. **rss2json** (`api.rss2json.com`) — RSS → JSON. 가장 빠름(무료 사용 한도 있음, 429가 나면 잠시 뒤 재시도, 계속 막히면 90초 동안 건너뜀)
 2. **r.jina.ai** — 웹페이지·RSS를 마크다운으로 읽음. 다음 뉴스 검색/헤드라인, 그리고 rss2json 이 막힐 때의 대체 경로
 3. **allorigins** (`api.allorigins.win`) — 마지막 대체(raw)
 
+- **웹/아이폰 모드 사진 보충**: 구글 뉴스·다음 검색 등 RSS에 사진이 없는 기사는 `r.jina.ai`로 원문 마크다운을 읽어 `![...](https://…)` 이미지 중 기사 날짜·크기·경로를 따져 대표 사진을 골라 채웁니다(원문 URL의 `og:image`와 allorigins HTML도 대체 경로로 시도). 사진을 찾지 못하거나 로드에 실패하면 큰 빈 박스 대신 소스 배지 플레이스홀더/타이포그래피 카드로 보입니다.
+- 모든 `<img>`에 `referrerpolicy="no-referrer"`가 붙어 `daumcdn.net`·`imgnews.pstatic.net` 등 외부 이미지 핫링크 차단을 피합니다.
 - 무료 공개 프록시라 사용량이 잠시 막히면 "불러오지 못했어요. 잠시 뒤 다시 시도해 주세요." 안내가 나옵니다.
-- 웹 모드에서는 프록시가 사진을 넘겨주지 않아 **다음 뉴스·구글 뉴스 기사는 텍스트 위주**(소스 배지 플레이스홀더)로 보입니다.
-  사진까지 보려면 안드로이드 앱을 쓰는 것이 가장 좋습니다.
 - 아이폰에서는 Safari **공유 → 홈 화면에 추가** 후 설정 탭의 안내를 따라 주세요.
 
 ---
@@ -121,23 +125,23 @@ export ANDROID_JAR=/path/to/platforms/android-34/android.jar
 export KEYSTORE=/path/to/u-news.keystore     # 다음 버전 덮어쓰기 설치에 같은 키가 꼭 필요
 export KS_ALIAS=unews
 export KS_PASS='...'
-export VERSION_CODE=1
-export VERSION_NAME=1.0.0
+export VERSION_CODE=2
+export VERSION_NAME=1.1.0
 
-bash android/tools/build-apk.sh ./UNews_v1.0.0.apk
+bash android/tools/build-apk.sh ./UNews_v1.1.0.apk
 ```
 
 - 패키지 `com.kimtaeyoun.unews` · `minSdk 26` · `targetSdk 34` · 순수 Java + WebView(AndroidX 없음)
 - 아이콘: `python3 tools/make_icons.py`
 - 자동 테스트(Playwright, 390×844): `python3 tests/test_ui.py`
-  - 자동 확인 62개: 네이티브 모드(브리지 모의 + 로컬 `/proxy`로 실제 뉴스) 58개 + 웹 모드 라이브 3개 + rss2json 막혔을 때 r.jina.ai 대체 경로 1개
+  - 자동 확인 110개: 네이티브 모드(브리지 모의 + 로컬 `/proxy`로 실제 뉴스) 88개(정치 탭·상단 탭 길게 눌러 드래그·카테고리 관리 화면·자동 업데이트 배너 포함) + 웹 모드 라이브 19개(지역뉴스·정치·경제 탭 전환 시 주요뉴스 제목 교체와 캐러셀·카드 실제 이미지 로드 포함) + rss2json 막혔을 때 r.jina.ai 대체 경로 1개
 
 ### 프로젝트 구조
 ```
 docs/                      GitHub Pages (PWA: 아이폰·PC 웹)
   index.html               앱 UI 전체(HTML+CSS+JS 한 파일)
   manifest.webmanifest · sw.js · icon-192/512.png · apple-touch-icon.png
-  release-notes-1.0.0.md
+  release-notes-1.0.0.md · release-notes-1.1.0.md
 android/
   app/src/main/AndroidManifest.xml
   app/src/main/java/com/kimtaeyoun/unews/
@@ -168,9 +172,10 @@ tools/make_icons.py
   웹에서는 `navigator.share`, 없으면 클립보드 복사로 대체합니다.
 
 ### 새 버전 내는 법
-1. `docs/index.html` 의 `APP_VERSION`(웹 배너·캐시 이름)을 올리고 `sw.js` 의 `CACHE` 도 올립니다.
-2. 빌드할 때 `VERSION_CODE`(정수 증가) · `VERSION_NAME`(예: 1.0.1)을 바꿔 APK를 만듭니다.
-3. GitHub Release `v1.0.1` 에 `UNews_v1.0.1.apk` 를 올리면 앱의 "업데이트 확인"이 자동으로 찾아냅니다.
+1. `docs/index.html` 의 `APP_VERSION`(웹 배너·캐시 이름)을 올리고 `APK_URL` 도 새 릴리스로 바꾸고, `sw.js` 의 `CACHE` 도 올립니다.
+2. 빌드할 때 `VERSION_CODE`(정수 증가) · `VERSION_NAME`(예: 1.1.0)을 바꿔 APK를 만듭니다.
+3. GitHub Release `v1.1.0` 에 `UNews_v1.1.0.apk` 를 올리면 앱의 "업데이트 확인"과 **앱 시작 시 자동 업데이트 배너**가 자동으로 찾아냅니다.
+4. 웹(PWA)은 `sw.js` 내용이 바뀌면 새 서비스 워커가 waiting 상태로 기다렸다가 앱 상단 `새 버전이 있어요 · [업데이트]` 배너를 띄웁니다(누르면 `SKIP_WAITING` 후 자동 새로고침).
 
 ---
 

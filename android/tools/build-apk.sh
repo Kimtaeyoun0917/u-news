@@ -10,7 +10,7 @@
 #   KS_ALIAS     키 별칭 (기본: unews)
 #   KS_PASS      키 비밀번호 (키 파일을 새로 만들 때도 이 값 사용)
 #   OUT          중간 산출물 폴더 (기본: android/build)
-#   VERSION_CODE / VERSION_NAME (기본: 1 / 1.0.0)
+#   VERSION_CODE / VERSION_NAME (기본: 2 / 1.1.0)
 #
 # 사용: android/tools/build-apk.sh [/출력/경로.apk]
 #
@@ -33,8 +33,8 @@ KS_PASS=${KS_PASS:?KS_PASS 를 지정하세요}
 OUT=${OUT:-$ANDROID_DIR/build}
 APK_OUT=${1:-$REPO_DIR/UNews.apk}
 PKG=com.kimtaeyoun.unews
-VERSION_CODE=${VERSION_CODE:-1}
-VERSION_NAME=${VERSION_NAME:-1.0.0}
+VERSION_CODE=${VERSION_CODE:-2}
+VERSION_NAME=${VERSION_NAME:-1.1.0}
 
 export PATH="$JAVA_HOME/bin:$PATH"
 
@@ -49,9 +49,12 @@ echo "== 1. 리소스 컴파일 (aapt2 compile)"
 "$BUILD_TOOLS/aapt2" compile --dir "$MAIN/res" -o "$OUT/res.zip"
 
 echo "== 2. 리소스 링크 (aapt2 link)"
-sed "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"$PKG\">|" \
+sed -e "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"$PKG\">|" \
+    -e "s|android:versionCode=\"[^\"]*\"|android:versionCode=\"$VERSION_CODE\"|" \
+    -e "s|android:versionName=\"[^\"]*\"|android:versionName=\"$VERSION_NAME\"|" \
   "$MAIN/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
 grep -q "package=\"$PKG\"" "$OUT/AndroidManifest.xml"
+grep -q "android:versionCode=\"$VERSION_CODE\"" "$OUT/AndroidManifest.xml"
 
 "$BUILD_TOOLS/aapt2" link -o "$OUT/base.apk" \
   -I "$ANDROID_JAR" \
