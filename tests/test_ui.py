@@ -126,8 +126,9 @@ NATIVE_INIT = r"""
   window.UNewsNative = {
     getState: function(){ try { return window.__state || localStorage.getItem('__mock_state') || ''; } catch(e){ return window.__state || ''; } },
     setState: function(s){ window.__state = s; try { localStorage.setItem('__mock_state', s); } catch(e){} },
-    getVersion: function(){ return '1.1.2'; },
-    getVersionCode: function(){ return 4; },
+    getVersion: function(){ return '1.2.0'; },
+    getVersionCode: function(){ return 5; },
+    syncNotifyFilter: function(s){ window.__notifySync = s; },
     fetch: function(url, id){
       fetch('/proxy?url=' + encodeURIComponent(url)).then(function(r){ return r.json(); }).then(function(j){
         var ok = j.code >= 200 && j.code < 300;
@@ -782,26 +783,26 @@ def main():
         check("설정: 앱 공유하기(APK·아이폰 링크 포함)",
               bool(shared) and "releases/download" in shared["x"] and "kimtaeyoun0917.github.io/u-news" in shared["x"], shared)
 
-        # 업데이트 확인(가짜 v1.2.0 릴리스)
+        # 업데이트 확인(가짜 v1.3.0 릴리스)
         MOCK_RELEASE["on"] = True
         MOCK_RELEASE["data"] = {
-            "tag_name": "v1.2.0",
-            "name": "U-뉴스 v1.2.0",
+            "tag_name": "v1.3.0",
+            "name": "U-뉴스 v1.3.0",
             "body": "• 새 기능: 테스트용 업데이트\n• 버그 수정",
-            "html_url": "https://github.com/Kimtaeyoun0917/u-news/releases/tag/v1.2.0",
-            "assets": [{"name": "UNews_v1.2.0.apk", "size": 210000, "browser_download_url": "https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.2.0/UNews_v1.2.0.apk"}]
+            "html_url": "https://github.com/Kimtaeyoun0917/u-news/releases/tag/v1.3.0",
+            "assets": [{"name": "UNews_v1.3.0.apk", "size": 210000, "browser_download_url": "https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.3.0/UNews_v1.3.0.apk"}]
         }
         page.click("[data-act='check-update']")
-        page.wait_for_function("document.body.innerText.includes('새 버전 v1.2.0')", timeout=8000)
+        page.wait_for_function("document.body.innerText.includes('새 버전 v1.3.0')", timeout=8000)
         shot(page, "11_update_modal.png")
         page.click("[data-act='do-update']")
         page.wait_for_function("window.__download && window.__unewsDownload !== undefined", timeout=3000)
         page.wait_for_function("document.body.innerText.includes('설치 화면 다시 열기')", timeout=5000)
-        check("업데이트: APK 다운로드 시작 + 진행", page.evaluate("!!window.__download && window.__download.u.indexOf('UNews_v1.2.0.apk') > 0"))
+        check("업데이트: APK 다운로드 시작 + 진행", page.evaluate("!!window.__download && window.__download.u.indexOf('UNews_v1.3.0.apk') > 0"))
         shot(page, "12_update_done.png")
         page.click("[data-act='install-again']")
         page.wait_for_timeout(150)
-        check("업데이트: 다운로드 후 설치 화면 호출", page.evaluate("window.__installAgain === 'UNews_v1.2.0.apk'"))
+        check("업데이트: 다운로드 후 설치 화면 호출", page.evaluate("window.__installAgain === 'UNews_v1.3.0.apk'"))
         page.click("#modalRoot .sheet-head [data-act='close-modal']")
         MOCK_RELEASE["on"] = False
 
@@ -848,11 +849,11 @@ def main():
         # ══════════════════════════════════════════════════════════
         MOCK_RELEASE["on"] = True
         MOCK_RELEASE["data"] = {
-            "tag_name": "v1.2.0",
-            "name": "U-뉴스 v1.2.0",
+            "tag_name": "v1.3.0",
+            "name": "U-뉴스 v1.3.0",
             "body": "• 자동 업데이트 배너 테스트\n• 카테고리 드래그 순서 변경",
-            "html_url": "https://github.com/Kimtaeyoun0917/u-news/releases/tag/v1.2.0",
-            "assets": [{"name": "UNews_v1.2.0.apk", "size": 120000, "browser_download_url": "https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.2.0/UNews_v1.2.0.apk"}]
+            "html_url": "https://github.com/Kimtaeyoun0917/u-news/releases/tag/v1.3.0",
+            "assets": [{"name": "UNews_v1.3.0.apk", "size": 120000, "browser_download_url": "https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.3.0/UNews_v1.3.0.apk"}]
         }
         ctxB = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
         pageB = ctxB.new_page()
@@ -867,7 +868,7 @@ def main():
         except Exception:
             pass
         banner_text = pageB.inner_text("#updBanner") if banner_ok else ""
-        check("자동 업데이트: 앱 시작 직후 설정 없이 홈 상단 배너 표시", banner_ok and "새 버전 v1.2.0" in banner_text and "업데이트" in banner_text, banner_text)
+        check("자동 업데이트: 앱 시작 직후 설정 없이 홈 상단 배너 표시", banner_ok and "새 버전 v1.3.0" in banner_text and "업데이트" in banner_text, banner_text)
         check("자동 업데이트: 배너가 홈 탭(#view) 맨 위에 있음", banner_ok and pageB.evaluate("document.querySelector('#view').firstElementChild.id") == "updBanner")
         shot(pageB, "18_update_banner.png")
         # v1.1.1 — 업데이트 배너와 카테고리 탭 바 사이 여백(겹침 해소)
@@ -886,13 +887,13 @@ def main():
             pageB.click("#updBanner [data-act='banner-update']")
             pageB.wait_for_selector("#modalRoot .sheet", timeout=3000)
             modal_txt = pageB.inner_text("#modalRoot")
-            check("자동 업데이트: 배너 [업데이트] → 변경사항 모달", "새 버전 v1.2.0" in modal_txt and pageB.locator("[data-act='do-update']").count() == 1, modal_txt[:160])
+            check("자동 업데이트: 배너 [업데이트] → 변경사항 모달", "새 버전 v1.3.0" in modal_txt and pageB.locator("[data-act='do-update']").count() == 1, modal_txt[:160])
             pageB.click("#modalRoot [data-act='do-update']")
-            pageB.wait_for_function("window.__download && window.__download.u.indexOf('UNews_v1.2.0.apk') > 0", timeout=4000)
+            pageB.wait_for_function("window.__download && window.__download.u.indexOf('UNews_v1.3.0.apk') > 0", timeout=4000)
             pageB.wait_for_function("document.body.innerText.includes('설치 화면 다시 열기')", timeout=5000)
             pageB.click("#modalRoot [data-act='install-again']")
             pageB.wait_for_timeout(200)
-            check("자동 업데이트: 다운로드 → 설치 화면 호출", pageB.evaluate("window.__installAgain === 'UNews_v1.2.0.apk'"))
+            check("자동 업데이트: 다운로드 → 설치 화면 호출", pageB.evaluate("window.__installAgain === 'UNews_v1.3.0.apk'"))
             pageB.click("#modalRoot .sheet-head [data-act='close-modal']")
             pageB.wait_for_timeout(250)
             # '나중에' 닫기 → 같은 버전은 다시 안 띄움
@@ -1547,6 +1548,381 @@ def main():
         pageG.wait_for_timeout(200)
         check("v1.1.2 지역 하위 탭: 페이지 오류 없음", len(errsG) == 0, errsG[:5])
         ctxG.close()
+        MOCK_PROXY.clear()
+
+        # ══════════════════════════════════════════════════════════
+        # 1-h) v1.2.0 — 선택 알림(항목별 🔔/🔕) + 키워드 조건식(& · | · - · 괄호)
+        # ══════════════════════════════════════════════════════════
+        MOCK_PROXY.clear()
+        PROXY_LOG.clear()
+        q_enc = lambda t: urllib.parse.quote(t)
+        EMPTY_RSS = '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>empty</title></channel></rss>'
+        feed_js = make_google_rss("주식 삼성", [
+            "삼성전자 주식 실적 개선",
+            "주식 시황 브리핑",
+            "삼성 주식 광고성 기사",
+            "삼성전자 신제품 공개",
+            "삼성 주식 분석",
+        ], "JS", reals={0: "삼성전자 주식 부문이 분기 실적을 끌어올렸다.", 2: "삼성 주식 관련 광고성 기사다."})
+        feed_yu2 = make_google_rss("유성구 OR 축제 OR 공연", [
+            "유성구 가을 축제 개막",
+            "유성구 도로 공사",
+            "대전시 공연 일정 안내",
+            "유성구 야외 공연 성황",
+        ], "YF")
+        feed_reg = make_google_rss("대전 유성구", [
+            "유성구 주민센터 신설",
+            "유성구 도서관 확충",
+            "대전시 전체 소식",
+        ], "RG")
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("주식 삼성") + "&hl="] = (200, feed_js)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("유성구 OR 축제 OR 공연") + "&hl="] = (200, feed_yu2)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대전 유성구") + "&hl="] = (200, feed_reg)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("주식") + "&hl="] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("반도체") + "&hl="] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대전 동구") + "&hl="] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss?"] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss/articles"] = (404, "")
+        MOCK_PROXY["m.search.daum.net"] = (404, "")
+
+        legacy_state = {
+            "v": 1,
+            "keywords": [{"text": "주식", "on": True}, {"text": "반도체", "on": True}],
+            "regions": [
+                {"name": "대전 유성구", "query": "대전 유성구", "on": True},
+                {"name": "대전 동구", "query": "대전 동구", "on": True},
+            ],
+            "settings": {"interval": 0, "cluster": True, "thumbs": True},
+            "sources": {"google": True, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False},
+        }
+        ctxH = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageH = ctxH.new_page()
+        pageH.add_init_script(NATIVE_INIT)
+        pageH.add_init_script(state_init_js(legacy_state))
+        errsH = []
+        pageH.on("pageerror", lambda e: errsH.append("PAGEERROR: " + str(e)))
+        pageH.goto(BASE)
+        pageH.wait_for_selector("#catbar .cat-chip", timeout=8000)
+        pageH.wait_for_timeout(500)
+        stH = get_state(pageH)
+        check("v1.2.0 마이그레이션: notify 없던 기존 키워드·지역에 notify=true 자동 부여",
+              len(stH.get("keywords", [])) == 2 and all(k.get("notify") is True for k in stH["keywords"])
+              and len(stH.get("regions", [])) == 2 and all(r.get("notify") is True for r in stH["regions"]),
+              (stH.get("keywords"), stH.get("regions")))
+        check("v1.2.0 마이그레이션: 카테고리 알림은 기본 꺼짐(notify=false, 9개 유지)",
+              len(stH.get("cats", [])) == 9 and all(c.get("notify") is False for c in stH["cats"]), stH.get("cats"))
+        check("v1.2.0 마이그레이션: 안내 문구 플래그(settings.notifyHint) 저장", stH["settings"].get("notifyHint") is True, stH["settings"])
+        sync0 = pageH.evaluate("window.__notifySync ? JSON.parse(window.__notifySync) : null")
+        check("v1.2.0 네이티브 동기화: 첫 로드에서 알림 필터 payload 저장(master·키워드·지역·카테고리)",
+              bool(sync0) and sync0.get("v") == 1 and sync0.get("master") is True and sync0.get("google") is True
+              and len(sync0.get("keywords", [])) == 2 and sync0["keywords"][0].get("notify") is True
+              and len(sync0.get("regions", [])) == 2 and sync0["regions"][0].get("notify") is True
+              and len(sync0.get("cats", [])) == 6 and all(c.get("notify") is False for c in sync0["cats"]), sync0)
+
+        pageH.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageH.wait_for_selector("#notifyTargetBox", timeout=4000)
+        nf0 = pageH.inner_text("#notifyFilterLine")
+        check("v1.2.0 설정: 알림 대상 요약 — 알림 ON 키워드·지역 개수와 예시",
+              "알림 ON —" in nf0 and "키워드 2개(주식, 반도체)" in nf0 and "지역 2개(유성구, 동구)" in nf0, nf0)
+        check("v1.2.0 설정: 마이그레이션 안내 문구 표시", pageH.locator("#notifyHint").count() == 1 and "기존 설정을 불러왔어요" in pageH.inner_text("#notifyHint"))
+        check("v1.2.0 설정: 모두 끄기/모두 켜기 빠른 버튼 있음",
+              pageH.locator("#notifyTargetBox [data-act='notify-all-off']").count() == 1 and pageH.locator("#notifyTargetBox [data-act='notify-all-on']").count() == 1)
+        catrows = pageH.evaluate("Array.from(document.querySelectorAll('#catNotifyList .cat-notify-row')).map(r => ({label: r.querySelector('.cat-notify-label').textContent, bell: r.querySelector('.bell-btn').textContent, on: r.querySelector('.bell-btn').classList.contains('on')}))")
+        check("v1.2.0 설정: 카테고리 알림 6개가 기본 OFF(🔕) + 개별 벨 토글",
+              len(catrows) == 6 and all((not c["on"]) and c["bell"] == "🔕" for c in catrows)
+              and [c["label"] for c in catrows] == ["헤드라인", "정치", "경제", "IT·과학", "사회", "스포츠"], catrows)
+
+        # 카테고리 알림 개별 토글 + 동기화
+        pageH.click("#catNotifyList [data-act='cat-notify'][data-id='politics']")
+        pageH.wait_for_timeout(250)
+        stH = get_state(pageH)
+        pol = [c for c in stH["cats"] if c["id"] == "politics"][0]
+        sync_cat = pageH.evaluate("JSON.parse(window.__notifySync)")
+        check("v1.2.0 카테고리 알림: 정치 벨 클릭 → notify=true + 동기화 payload 반영",
+              pol["notify"] is True and [c for c in sync_cat["cats"] if c["id"] == "politics"][0]["notify"] is True
+              and "카테고리 1개(정치)" in pageH.inner_text("#notifyFilterLine"), (pol, sync_cat.get("cats")))
+        pageH.click("#catNotifyList [data-act='cat-notify'][data-id='politics']")
+        pageH.wait_for_timeout(250)
+
+        # 모두 끄기 / 모두 켜기
+        pageH.click("#notifyTargetBox [data-act='notify-all-off']")
+        pageH.wait_for_timeout(300)
+        stH = get_state(pageH)
+        sync_off = pageH.evaluate("JSON.parse(window.__notifySync)")
+        nf_off = pageH.inner_text("#notifyFilterLine")
+        check("v1.2.0 모두 끄기: 키워드·지역·카테고리 notify 모두 false",
+              all(k["notify"] is False for k in stH["keywords"]) and all(r["notify"] is False for r in stH["regions"])
+              and all(c["notify"] is False for c in stH["cats"]), (stH["keywords"], stH["regions"]))
+        check("v1.2.0 모두 끄기: 요약 '없음' + 동기화 payload 모두 false",
+              "없음" in nf_off and all(k["notify"] is False for k in sync_off["keywords"]) and all(r["notify"] is False for r in sync_off["regions"]), (nf_off, sync_off))
+        pageH.click("#notifyTargetBox [data-act='notify-all-on']")
+        pageH.wait_for_timeout(300)
+        stH = get_state(pageH)
+        check("v1.2.0 모두 켜기: 키워드·지역·카테고리 notify 모두 true",
+              all(k["notify"] is True for k in stH["keywords"]) and all(r["notify"] is True for r in stH["regions"])
+              and all(c["notify"] is True for c in stH["cats"] if c["id"] not in ("all", "kw", "region")), (stH["keywords"], stH["regions"], stH["cats"]))
+        # 다시 모두 끄고 → 원하는 항목만 켜는 흐름(주식 · 유성구만)
+        pageH.click("#notifyTargetBox [data-act='notify-all-off']")
+        pageH.wait_for_timeout(250)
+
+        # 키워드 시트: 주식만 🔔 ON, 반도체는 🔕
+        pageH.click("#notifyTargetBox [data-act='open-keywords']")
+        pageH.wait_for_selector("#kwModalList .kw-row", timeout=4000)
+        kwrows0 = pageH.evaluate("Array.from(document.querySelectorAll('#kwModalList .kw-row')).map(r => ({text: r.querySelector('.kw-text').textContent, bell: r.querySelector('[data-act=\"kw-notify\"]').textContent, on: r.querySelector('[data-act=\"kw-notify\"]').classList.contains('on'), sw: !!r.querySelector('[data-act=\"kw-toggle\"]')}))")
+        check("v1.2.0 키워드 시트: 각 키워드에 벨(🔕) 토글 + 피드 스위치",
+              len(kwrows0) == 2 and all((not r["on"]) and r["bell"] == "🔕" and r["sw"] for r in kwrows0), kwrows0)
+        pageH.click("#kwModalList [data-act='kw-notify'][data-text='주식']")
+        pageH.wait_for_timeout(250)
+        stH = get_state(pageH)
+        k_ju = [k for k in stH["keywords"] if k["text"] == "주식"][0]
+        bell_ju = pageH.inner_text("#kwModalList [data-act='kw-notify'][data-text='주식']")
+        sync_kw = pageH.evaluate("JSON.parse(window.__notifySync)")
+        check("v1.2.0 키워드 벨: 주식 🔕→🔔 + state.notify=true + payload 반영(반도체는 false)",
+              k_ju["notify"] is True and bell_ju == "🔔"
+              and [k for k in sync_kw["keywords"] if k["text"] == "주식"][0]["notify"] is True
+              and [k for k in sync_kw["keywords"] if k["text"] == "반도체"][0]["notify"] is False
+              and pageH.locator("#kwModalList [data-act='kw-notify'][data-text='주식'].on").count() == 1, (k_ju, bell_ju))
+        check("v1.2.0 키워드 시트: 조건식 문법 안내 + 예시 칩(주식&삼성·유성구&축제·반도체&(삼성|하이닉스))",
+              all(t in pageH.inner_text(".kw-help") for t in ["&", "OR", "-단어", "(", ")"])
+              and pageH.locator(".kw-help .ex-chip").count() >= 3
+              and all(t in pageH.inner_text(".kw-help .ex-chips") for t in ["주식&삼성", "유성구&축제", "반도체&(삼성|하이닉스)"]), pageH.inner_text(".kw-help")[:200])
+        pageH.click("#modalRoot .sheet-head [data-act='close-modal']")
+        pageH.wait_for_timeout(250)
+
+        # 지역 모달: 유성구만 🔔 ON, 동구는 🔕
+        pageH.click("#notifyTargetBox [data-act='open-regions']")
+        pageH.wait_for_selector("#regionSelected .reg-row", timeout=4000)
+        regrows0 = pageH.evaluate("Array.from(document.querySelectorAll('#regionSelected .reg-row')).map(r => ({q: r.getAttribute('data-reg-q'), bell: r.querySelector('[data-act=\"region-notify\"]') ? r.querySelector('[data-act=\"region-notify\"]').textContent : '', on: r.querySelector('[data-act=\"region-notify\"]') ? r.querySelector('[data-act=\"region-notify\"]').classList.contains('on') : false}))")
+        check("v1.2.0 지역 모달: 선택 지역마다 알림 벨 토글(현재 모두 🔕)",
+              len(regrows0) == 2 and all((not r["on"]) and r["bell"] == "🔕" for r in regrows0), regrows0)
+        pageH.click("#regionSelected [data-act='region-notify'][data-q='대전 유성구']")
+        pageH.wait_for_timeout(250)
+        stH = get_state(pageH)
+        r_yu = [r for r in stH["regions"] if r["query"] == "대전 유성구"][0]
+        bell_r = pageH.inner_text("#regionSelected [data-act='region-notify'][data-q='대전 유성구']")
+        sync_rg = pageH.evaluate("JSON.parse(window.__notifySync)")
+        check("v1.2.0 지역 벨: 유성구 🔕→🔔 + state.notify=true + payload 반영(동구는 false)",
+              r_yu["notify"] is True and bell_r == "🔔"
+              and [r for r in sync_rg["regions"] if r["query"] == "대전 유성구"][0]["notify"] is True
+              and [r for r in sync_rg["regions"] if r["query"] == "대전 동구"][0]["notify"] is False, (r_yu, bell_r))
+        pageH.evaluate("document.querySelector('#modalRoot .sheet-scroll').scrollTop = 0")
+        pageH.wait_for_timeout(300)
+        shot(pageH, "32_region_notify_toggles.png")
+        pageH.click("#modalRoot [data-act='close-refresh']")
+        pageH.wait_for_timeout(300)
+
+        # 설정 요약: 주식 · 유성구만 알림 ON → 스크린샷 30
+        pageH.wait_for_selector("#notifyTargetBox", timeout=3000)
+        nf1 = pageH.inner_text("#notifyFilterLine")
+        check("v1.2.0 설정 요약: 알림 ON — 키워드 1개(주식) · 지역 1개(유성구)",
+              "알림 ON —" in nf1 and "키워드 1개(주식)" in nf1 and "지역 1개(유성구)" in nf1 and "반도체" not in nf1 and "동구" not in nf1, nf1)
+        check("v1.2.0 설정: 마이그레이션 안내 문구는 알림을 조정하면 사라짐", pageH.locator("#notifyHint").count() == 0)
+        pageH.evaluate("""() => { const v = document.getElementById('view'); const el = document.getElementById('notifyTargetBox'); const r = el.getBoundingClientRect(); v.scrollTop += r.top - 74; }""")
+        pageH.wait_for_timeout(350)
+        shot(pageH, "30_notify_filter_settings.png")
+
+        # 알림 마스터 스위치 OFF → 요약·payload
+        pageH.click("#view [data-act='toggle'][data-key='notify']")
+        pageH.wait_for_timeout(300)
+        stH = get_state(pageH)
+        sync_m = pageH.evaluate("JSON.parse(window.__notifySync)")
+        nf_m = pageH.inner_text("#notifyFilterLine")
+        check("v1.2.0 알림 마스터 스위치 OFF: settings.notify=false + payload master=false + '알림 꺼짐'",
+              stH["settings"]["notify"] is False and sync_m["master"] is False and "알림 꺼짐" in nf_m, (stH["settings"].get("notify"), sync_m.get("master"), nf_m))
+        pageH.click("#view [data-act='toggle'][data-key='notify']")
+        pageH.wait_for_timeout(300)
+        check("v1.2.0 알림 마스터 스위치 다시 ON",
+              get_state(pageH)["settings"]["notify"] is True and pageH.evaluate("JSON.parse(window.__notifySync).master") is True)
+
+        # 키워드 시트: 예시 칩 · 문법 오류 인라인 안내 · 조건식 추가 · 편집
+        pageH.click("#notifyTargetBox [data-act='open-keywords']")
+        pageH.wait_for_selector("#kwModalList .kw-row", timeout=4000)
+        pageH.click(".kw-help .ex-chip[data-text='주식&삼성']")
+        pageH.wait_for_timeout(150)
+        check("v1.2.0 예시 칩: 클릭하면 입력칸에 조건식이 채워짐", pageH.input_value("#kwInput") == "주식&삼성", pageH.input_value("#kwInput"))
+        before_n = len(get_state(pageH)["keywords"])
+        pageH.fill("#kwInput", "(주식")
+        pageH.click("#kwAddBtn")
+        pageH.wait_for_timeout(250)
+        err1_visible = pageH.locator("#kwError.show").count() == 1
+        err1 = pageH.inner_text("#kwError") if err1_visible else ""
+        check("v1.2.0 문법 오류: 닫는 괄호 없음 → 인라인 안내 + 추가 안 됨",
+              err1_visible and "닫는 괄호" in err1 and len(get_state(pageH)["keywords"]) == before_n, err1)
+        pageH.fill("#kwInput", "주식 &")
+        pageH.press("#kwInput", "Enter")
+        pageH.wait_for_timeout(250)
+        err2_visible = pageH.locator("#kwError.show").count() == 1
+        err2 = pageH.inner_text("#kwError") if err2_visible else ""
+        check("v1.2.0 문법 오류: '&' 뒤 키워드 없음 → 인라인 안내 + 추가 안 됨",
+              err2_visible and "'&' 뒤에 키워드가 없어요" in err2 and len(get_state(pageH)["keywords"]) == before_n, err2)
+        pageH.fill("#kwInput", "주식&삼성")
+        pageH.press("#kwInput", "Enter")
+        pageH.wait_for_timeout(400)
+        stH = get_state(pageH)
+        k_new = [k for k in stH["keywords"] if k["text"] == "주식&삼성"]
+        check("v1.2.0 조건식 키워드 추가: 주식&삼성 (on·notify=true, 오류 문구 사라짐)",
+              len(k_new) == 1 and k_new[0]["on"] is True and k_new[0]["notify"] is True and pageH.locator("#kwError.show").count() == 0, stH["keywords"])
+        check("v1.2.0 키워드 시트: 추가 후 3개 행 + 새 키워드 🔔",
+              pageH.locator("#kwModalList .kw-row").count() == 3 and pageH.inner_text("#kwModalList [data-act='kw-notify'][data-text='주식&삼성']") == "🔔")
+        pageH.click("#kwModalList [data-act='kw-edit'][data-text='주식&삼성']")
+        pageH.wait_for_timeout(150)
+        check("v1.2.0 키워드 편집: 수정 버튼 → 입력칸 채움·버튼 '수정'", pageH.input_value("#kwInput") == "주식&삼성" and pageH.inner_text("#kwAddBtn") == "수정", pageH.inner_text("#kwAddBtn"))
+        pageH.click("#kwEditCancel")
+        pageH.wait_for_timeout(150)
+        # 스크린샷 31: 조건식 입력 + 예시 칩 + 도움말 + 벨 토글
+        pageH.click(".kw-help .ex-chip[data-text='반도체&(삼성|하이닉스)']")
+        pageH.evaluate("document.querySelector('#modalRoot .sheet-scroll').scrollTop = 150")
+        pageH.wait_for_timeout(350)
+        shot(pageH, "31_keyword_boolean_help.png")
+        sync_final = pageH.evaluate("JSON.parse(window.__notifySync)")
+        check("v1.2.0 네이티브 동기화 payload: 조건식 원문(주식&삼성)과 항목별 notify 상태 포함",
+              any(k["text"] == "주식&삼성" and k["notify"] is True for k in sync_final["keywords"])
+              and [k for k in sync_final["keywords"] if k["text"] == "반도체"][0]["notify"] is False
+              and [r for r in sync_final["regions"] if r["query"] == "대전 동구"][0]["notify"] is False, sync_final)
+        pageH.click("#modalRoot .sheet-head [data-act='close-modal']")
+        pageH.wait_for_timeout(200)
+        check("v1.2.0 선택 알림·설정: 페이지 오류 없음", len(errsH) == 0, errsH[:5])
+        ctxH.close()
+
+        # ── v1.2.0 조건식 피드 필터 (주식&삼성 / 유성구&(축제|공연)) ──
+        MOCK_PROXY.clear()
+        PROXY_LOG.clear()
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("주식 삼성") + "&hl="] = (200, feed_js)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("유성구 OR 축제 OR 공연") + "&hl="] = (200, feed_yu2)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대전 유성구") + "&hl="] = (200, feed_reg)
+        MOCK_PROXY["news.google.com/rss?"] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss/articles"] = (404, "")
+        MOCK_PROXY["m.search.daum.net"] = (404, "")
+        bool_state = {
+            "v": 1,
+            "keywords": [
+                {"text": "주식&삼성", "on": True, "notify": True},
+                {"text": "유성구&(축제|공연)", "on": True, "notify": True},
+            ],
+            "regions": [{"name": "대전 유성구", "query": "대전 유성구", "on": True, "notify": True}],
+            "settings": {"interval": 0, "cluster": False, "thumbs": True, "notifyHint": False},
+            "sources": {"google": True, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False},
+        }
+        ctxB2 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageB2 = ctxB2.new_page()
+        pageB2.add_init_script(NATIVE_INIT)
+        pageB2.add_init_script(state_init_js(bool_state))
+        errsB2 = []
+        pageB2.on("pageerror", lambda e: errsB2.append("PAGEERROR: " + str(e)))
+        pageB2.goto(BASE)
+        pageB2.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length === 9", timeout=8000)
+        pageB2.click(".cat-chip[data-cat='kw']")
+        try:
+            pageB2.wait_for_function("document.querySelectorAll('#feedList .card').length >= 4 && !document.querySelector('.skel')", timeout=15000)
+        except Exception as e:
+            check("v1.2.0 조건식 피드[키워드 탭] 로드", False, e)
+        pageB2.wait_for_timeout(400)
+        bi = pageB2.evaluate("() => ({ titles: Array.from(document.querySelectorAll('#feedList .card-title')).map(e => e.textContent), cards: document.querySelectorAll('#feedList .card').length })")
+        need = ["삼성전자 주식 실적 개선", "삼성 주식 광고성 기사", "삼성 주식 분석", "유성구 가을 축제 개막", "유성구 야외 공연"]
+        banned = ["주식 시황 브리핑", "삼성전자 신제품 공개", "유성구 도로 공사", "대전시 공연 일정 안내"]
+        check("v1.2.0 조건식 피드[키워드 탭]: 주식&삼성 매칭 3건만(AND 불일치 기사 제외)",
+              all(any(n in t for t in bi["titles"]) for n in need[:3]) and all(all(b not in t for b in banned[:2]) for t in bi["titles"]), bi["titles"])
+        check("v1.2.0 조건식 피드[키워드 탭]: 유성구&(축제|공연) 매칭 2건만(OR·AND 일치) + 총 5건",
+              all(any(n in t for t in bi["titles"]) for n in need[3:]) and all(all(b not in t for b in banned[2:]) for t in bi["titles"]) and bi["cards"] == 5, (bi["titles"], bi["cards"]))
+        reqs = list(PROXY_LOG)
+        check("v1.2.0 조건식 피드: 외부 RSS 는 괄호·부호 뺀 단순화 검색어로 요청(주식 삼성 / 유성구 OR 축제 OR 공연)",
+              any(q_enc("주식 삼성") in u for u in reqs) and any(q_enc("유성구 OR 축제 OR 공연") in u for u in reqs)
+              and all(q_enc("주식&삼성") not in u and q_enc("유성구&(축제|공연)") not in u for u in reqs), reqs[:6])
+        pageB2.wait_for_timeout(300)
+        shot(pageB2, "33_boolean_feed_filtered.png")
+        pageB2.click(".cat-chip[data-cat='region']")
+        try:
+            pageB2.wait_for_function("document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=15000)
+        except Exception as e:
+            check("v1.2.0 조건식 피드[지역뉴스] 로드", False, e)
+        pageB2.wait_for_timeout(300)
+        rb = pageB2.evaluate("Array.from(document.querySelectorAll('#feedList .card-title')).map(e => e.textContent)")
+        check("v1.2.0 조건식 피드[지역뉴스]: 유성구 지명이 제목·요약에 있는 기사만(대전시 전체 소식 제외)",
+              len(rb) == 2 and all("유성구" in t for t in rb) and all("대전시 전체 소식" not in t for t in rb), rb)
+        check("v1.2.0 조건식 피드: 페이지 오류 없음", len(errsB2) == 0, errsB2[:5])
+        ctxB2.close()
+
+        # ── v1.2.0 제외(-) 조건식 피드: 주식&삼성 -광고 ──
+        MOCK_PROXY.clear()
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("주식 삼성") + "&hl="] = (200, feed_js)
+        MOCK_PROXY["news.google.com/rss?"] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss/articles"] = (404, "")
+        MOCK_PROXY["m.search.daum.net"] = (404, "")
+        neg_state = {
+            "v": 1,
+            "keywords": [{"text": "주식&삼성 -광고", "on": True, "notify": True}],
+            "regions": [],
+            "settings": {"interval": 0, "cluster": False, "thumbs": True, "notifyHint": False},
+            "sources": {"google": True, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False},
+        }
+        ctxB3 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageB3 = ctxB3.new_page()
+        pageB3.add_init_script(NATIVE_INIT)
+        pageB3.add_init_script(state_init_js(neg_state))
+        errsB3 = []
+        pageB3.on("pageerror", lambda e: errsB3.append("PAGEERROR: " + str(e)))
+        pageB3.goto(BASE)
+        pageB3.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length === 9", timeout=8000)
+        pageB3.click(".cat-chip[data-cat='kw']")
+        try:
+            pageB3.wait_for_function("document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=15000)
+        except Exception as e:
+            check("v1.2.0 제외(-) 조건식 피드 로드", False, e)
+        pageB3.wait_for_timeout(300)
+        tn = pageB3.evaluate("Array.from(document.querySelectorAll('#feedList .card-title')).map(e => e.textContent)")
+        check("v1.2.0 제외(-) 조건식: 주식&삼성 -광고 → 광고성 기사·조건 불일치 모두 제외(2건만)",
+              len(tn) == 2 and any("삼성전자 주식 실적 개선" in t for t in tn) and any("삼성 주식 분석" in t for t in tn)
+              and all("광고" not in t and "시황" not in t and "신제품" not in t for t in tn), tn)
+        check("v1.2.0 제외(-) 조건식: 페이지 오류 없음", len(errsB3) == 0, errsB3[:5])
+        ctxB3.close()
+
+        # ── v1.2.0 조건식 일치 기사 없음 → 안내 + 중첩 괄호 ──
+        MOCK_PROXY.clear()
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("주식 없는단어") + "&hl="] = (200, feed_js)
+        MOCK_PROXY["news.google.com/rss?"] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss/articles"] = (404, "")
+        MOCK_PROXY["m.search.daum.net"] = (404, "")
+        nomatch_state = {
+            "v": 1,
+            "keywords": [{"text": "주식&없는단어", "on": True, "notify": True}],
+            "regions": [],
+            "settings": {"interval": 0, "cluster": True, "thumbs": True, "notifyHint": False},
+            "sources": {"google": True, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False},
+        }
+        ctxB4 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageB4 = ctxB4.new_page()
+        pageB4.add_init_script(NATIVE_INIT)
+        pageB4.add_init_script(state_init_js(nomatch_state))
+        errsB4 = []
+        pageB4.on("pageerror", lambda e: errsB4.append("PAGEERROR: " + str(e)))
+        pageB4.goto(BASE)
+        pageB4.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length === 9", timeout=8000)
+        pageB4.click(".cat-chip[data-cat='kw']")
+        try:
+            pageB4.wait_for_function("!!document.querySelector('.empty-box') && !document.querySelector('.skel')", timeout=12000)
+        except Exception as e:
+            check("v1.2.0 조건식 일치 기사 없음 안내 표시", False, e)
+        pageB4.wait_for_timeout(200)
+        em = pageB4.inner_text("#view .empty-box") if pageB4.locator("#view .empty-box").count() else ""
+        check("v1.2.0 조건식 일치 기사 없음: '조건에 맞는 기사가 없어요' 안내 + 새로고침 버튼",
+              "조건에 맞는 기사가 없어요" in em and "& · OR · -" in em and pageB4.locator("#view .empty-box [data-act='refresh']").count() == 1, em[:200])
+        nested = pageB4.evaluate("""() => {
+          const E = window.__unewsExpr;
+          return {
+            a: E.match('((유성구|동구)&(축제|행사)) -마감', '동구 행사 개최', ''),
+            b: E.match('((유성구|동구)&(축제|행사)) -마감', '동구 행사 마감 임박', ''),
+            c: E.match('반도체&(삼성|SK하이닉스)', '반도체 실적', 'SK하이닉스 호조'),
+            d: E.match('주식 OR 반도체', '반도체 전망', ''),
+            e: E.match('유성구 & 축제', '유성구 가을 축제', ''),
+            s: E.simplify('((유성구|동구)&(축제|행사)) -마감'),
+            err: E.parse('(주식&삼성').error
+          };
+        }""")
+        check("v1.2.0 조건식 엔진(JS): 중첩 괄호·OR·AND·제외(-)·문법 오류 안내",
+              nested["a"] is True and nested["b"] is False and nested["c"] is True and nested["d"] is True and nested["e"] is True
+              and nested["s"] == "유성구 OR 동구 OR 축제 OR 행사" and "닫는 괄호" in nested["err"], nested)
+        check("v1.2.0 조건식 일치 기사 없음: 페이지 오류 없음", len(errsB4) == 0, errsB4[:5])
+        ctxB4.close()
         MOCK_PROXY.clear()
 
         # ══════════════════════════════════════════════════════════

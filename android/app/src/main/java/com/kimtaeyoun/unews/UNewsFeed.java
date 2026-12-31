@@ -21,6 +21,7 @@ final class UNewsFeed {
     private static final Pattern ITEM = Pattern.compile("<item[\\s>](.*?)</item>", Pattern.DOTALL);
     private static final Pattern TITLE = Pattern.compile("<title>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</title>", Pattern.DOTALL);
     private static final Pattern LINK = Pattern.compile("<link>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</link>", Pattern.DOTALL);
+    private static final Pattern DESCRIPTION = Pattern.compile("<description>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</description>", Pattern.DOTALL);
     private static final Pattern DATE = Pattern.compile("<pubDate>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</pubDate>", Pattern.DOTALL);
     private static final Pattern SOURCE = Pattern.compile("<source[^>]*>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</source>", Pattern.DOTALL);
 
@@ -84,6 +85,7 @@ final class UNewsFeed {
             String block = m.group(1);
             String title = tag(TITLE, block);
             String link = tag(LINK, block);
+            String desc = stripTags(tag(DESCRIPTION, block));
             String date = tag(DATE, block);
             String source = tag(SOURCE, block);
             title = stripTags(title);
@@ -97,6 +99,7 @@ final class UNewsFeed {
                 it.put("id", link);
                 it.put("title", title);
                 it.put("link", link);
+                it.put("summary", desc);
                 it.put("press", source.isEmpty() ? "구글 뉴스" : source);
                 it.put("pubDate", date.trim());
                 out.put(it);

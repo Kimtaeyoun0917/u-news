@@ -6,7 +6,7 @@
 
 | 구분 | 주소 |
 |---|---|
-| 🤖 **안드로이드 APK (v1.1.2)** | [UNews_v1.1.2.apk 내려받기](https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.1.2/UNews_v1.1.2.apk) · [릴리스 페이지](https://github.com/Kimtaeyoun0917/u-news/releases/latest) |
+| 🤖 **안드로이드 APK (v1.2.0)** | [UNews_v1.2.0.apk 내려받기](https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.2.0/UNews_v1.2.0.apk) · [릴리스 페이지](https://github.com/Kimtaeyoun0917/u-news/releases/latest) |
 | 📱 **아이폰 · PC 웹 (PWA)** | <https://kimtaeyoun0917.github.io/u-news/> — Safari에서 **공유 → 홈 화면에 추가** |
 | 💻 **소스** | <https://github.com/Kimtaeyoun0917/u-news> |
 
@@ -25,6 +25,9 @@
   - **눌러서 드래그해 순서 변경**: 상단 카테고리 탭을 약 0.35초 **길게 누른 채 좌우로 끌면** 탭이 살짝 떠올라 흔들리며(다른 탭들이 비켜 주고) 놓는 즉시 순서가 저장됩니다. 짧게 탭하면 기존처럼 카테고리 전환, 바로 밀면 가로 스크롤.
   - **설정 → 카테고리 순서 · 표시 관리**: 각 행의 `≡` 손잡이를 위아래로 끌어 순서 변경, 스위치로 표시/숨김, ▲▼ 버튼, `기본 순서로 되돌리기`. `전체`는 항상 표시. 순서·표시는 저장되어 새로고침·재실행 후에도 유지됩니다(v1.0.0 사용자 데이터에 `정치`가 없으면 자동 삽입).
 - **구독 키워드**: 여러 단어를 켜고 끄며 추가/삭제. 인기 추천 키워드 칩 제공.
+  - **키워드 조건식 (v1.2.0)**: `&`(또는 `AND`·띄어쓰기) = 모두 포함, `|`(또는 `OR`) = 둘 중 하나, `-단어` = 제외, `( )` 괄호 중첩, `"따옴표"` 표현 묶음. 예: `주식&삼성`, `유성구&(축제|공연)`, `주식&삼성 -광고`, `반도체&(삼성|SK하이닉스)`. 외부 검색에는 괄호·부호를 뺀 넓은 검색어(`유성구 OR 축제 OR 공연`)로 받고, 제목+요약에 조건식을 정확히 평가해 맞는 기사만 표시합니다(JS·Android Java 동일 파서 `UNewsExpr`). 키워드 시트에 문법 안내·예시 칩·인라인 문법 오류 안내·수정 버튼이 있습니다.
+  - **선택 알림 (v1.2.0)**: 키워드마다 벨(`🔔/🔕`)로 새 기사 알림을 받을 항목만 고릅니다. 피드 표시 스위치와는 별개입니다.
+- **선택 알림 (v1.2.0)**: 설정 → 알림의 `알림 대상 선택`에서 알림 ON인 키워드·지역 개수와 예시(`알림 ON — 키워드 1개(주식) · 지역 1개(유성구)`)를 한눈에 보고, **`모두 끄기` / `모두 켜기`** 빠른 버튼과 항목별 `🔔/🔕`로 원하는 키워드·지역만 알림을 받습니다. 일반 카테고리 알림(헤드라인·정치·경제·IT·과학·사회·스포츠)은 **기본 꺼짐**이고 원하는 카테고리만 🔔로 켭니다. 설정은 Android `SharedPreferences`(`notify_filter`)로 동기화돼 앱이 꺼진 백그라운드(`JobScheduler`)에서도 같은 기준으로 필터링합니다. 예전 설정(notify 없음)은 키워드·지역 알림 ON으로 안전하게 읽히고 안내 문구를 띄웁니다.
 - **지역뉴스**: 전국 17개 시·도와 주요 시·군·구(대전 5개 구, 서울 주요 구, 경기 주요 시 등)를 **다중 선택**하면
   지역별 뉴스 쿼리를 자동으로 만들어 모읍니다. (예: `대전 서구`, `대전 유성구`)
   - **하위 지역 탭 (v1.1.2)**: `지역뉴스` 탭을 열면 상단 카테고리 탭 아래에 선택한 지역이 각각 독립된 하위 탭으로 나타납니다(`유성구`·`동구`·`중구`·`대전광역시`). 라벨은 짧은 이름을 쓰고, 다른 시·도의 같은 구 이름(`중구` 등)이 겹치면 `대전 중구` / `대구 중구`처럼 시·도 접두어를 자동으로 붙입니다. 맨 끝에 `지역 전체`(모든 선택 지역 합쳐보기)와 `+ 지역` 버튼이 있고, `지역뉴스` 탭을 열면 첫 번째 활성 하위 탭이 기본 선택됩니다.
@@ -57,6 +60,7 @@
 | 뉴스 소스 ON/OFF | 구글 뉴스 · 다음 뉴스 · 연합뉴스 · SBS · 한겨레 · 매일경제 |
 | 검색 주기 | 수동만 / **5분 / 10분** / 15분 / 30분 / 1시간 / 3시간 / 6시간 / 12시간 + **직접 입력**(1~1440분). 15분 미만은 앱이 열려 있을 때만 그 주기로 갱신되고, 안드로이드 백그라운드 알림은 `JobScheduler` 최소 간격인 15분으로 보정됩니다(설정 화면에 안내 표시) |
 | 새 기사 알림 | Android 13+ 알림 권한 요청, 테스트 알림, 백그라운드 새 기사 알림 |
+| 알림 대상 선택 (v1.2.0) | 알림 ON 요약 + `모두 끄기`/`모두 켜기` + 키워드·지역별 `🔔/🔕` 벨 토글 + 카테고리 알림(기본 OFF) |
 | 방해 금지 시간 | 밤 10시 ~ 아침 7시 알림 끄기 |
 | 비슷한 뉴스 묶어보기 | 중복 기사 묶기 ON/OFF |
 | 썸네일 사진 표시 | 끄면 사진 없이 텍스트 위주(히어로도 텍스트 슬라이드) |
@@ -131,23 +135,25 @@ export ANDROID_JAR=/path/to/platforms/android-34/android.jar
 export KEYSTORE=/path/to/u-news.keystore     # 다음 버전 덮어쓰기 설치에 같은 키가 꼭 필요
 export KS_ALIAS=unews
 export KS_PASS='...'
-export VERSION_CODE=4
-export VERSION_NAME=1.1.2
+export VERSION_CODE=5
+export VERSION_NAME=1.2.0
 
-bash android/tools/build-apk.sh ./UNews_v1.1.2.apk
+bash android/tools/build-apk.sh ./UNews_v1.2.0.apk
 ```
 
 - 패키지 `com.kimtaeyoun.unews` · `minSdk 26` · `targetSdk 34` · 순수 Java + WebView(AndroidX 없음)
 - 아이콘: `python3 tools/make_icons.py`
 - 자동 테스트(Playwright, 390×844): `python3 tests/test_ui.py`
-  - 자동 확인 189개: 네이티브 모드(브리지 모의 + 로컬 `/proxy`로 실제 뉴스) 177개(정치 탭·상단 탭 길게 눌러 드래그·카테고리 관리·자동 업데이트 배너·시작 기본 탭·상세 고정 버튼 바·검색 주기 5/10분·직접 입력·구글 뉴스 HTML 정제/오염 캐시/사진·요약 보강 + **v1.1.2 지역뉴스 하위 탭 37개**: 하위 탭 바·기본 선택·탭별 분리 피드/주요뉴스/캐시·드래그 순서 변경·모달 ≡/▲▼/ON·OFF/제거·중복 구 이름 접두어 포함) + 웹 모드 라이브 12개(지역뉴스·정치·경제 탭 전환 시 주요뉴스 제목 교체와 캐러셀·카드 실제 이미지 로드, rss2json 막혔을 때 r.jina.ai 대체 경로 포함)
+  - 자동 확인 216개(네이티브 모드, `UNEWS_SKIP_WEB=1` 실행): 기존 v1.1.2 회귀 177개 + **v1.2.0 39개**(선택 알림 마이그레이션·설정 요약·모두 끄기/켜기·키워드/지역/카테고리 벨 토글·네이티브 동기화 payload·조건식 문법 도움말/예시 칩/문법 오류 인라인 안내·조건식 추가/편집·`주식&삼성`·`유성구&(축제|공연)`·`주식&삼성 -광고`·지역 지명 필터·조건 불일치 안내·중첩 괄호 등)
+  - 조건식 파서 Java↔JS 대조: `python3 tests/java_expr_test.py` — 34개 벡터 × (Java 기대값 + JS 기대값·오류문구 일치) = 69개 확인 (`javac` 로 `UNewsExpr.java` + `tests/java/UNewsExprDriver.java` 컴파일 후 실행)
+  - 웹(아이폰) 모드 라이브 검증 12개는 공개 프록시(rss2json·r.jina.ai) 상태에 따라 갈리며, 이번 환경에서는 건너뛰었습니다(`UNEWS_SKIP_WEB=1`).
 
 ### 프로젝트 구조
 ```
 docs/                      GitHub Pages (PWA: 아이폰·PC 웹)
   index.html               앱 UI 전체(HTML+CSS+JS 한 파일)
   manifest.webmanifest · sw.js · icon-192/512.png · apple-touch-icon.png
-  release-notes-1.0.0.md · release-notes-1.1.0.md · release-notes-1.1.1.md · release-notes-1.1.2.md
+  release-notes-1.0.0.md · release-notes-1.1.0.md · release-notes-1.1.1.md · release-notes-1.1.2.md · release-notes-1.2.0.md
 android/
   app/src/main/AndroidManifest.xml
   app/src/main/java/com/kimtaeyoun/unews/
@@ -180,7 +186,7 @@ tools/make_icons.py
 ### 새 버전 내는 법
 1. `docs/index.html` 의 `APP_VERSION`(웹 배너·캐시 이름)을 올리고 `APK_URL` 도 새 릴리스로 바꾸고, `sw.js` 의 `CACHE` 도 올립니다.
 2. 빌드할 때 `VERSION_CODE`(정수 증가) · `VERSION_NAME`(예: 1.1.0)을 바꿔 APK를 만듭니다.
-3. GitHub Release `v1.1.2` 에 `UNews_v1.1.2.apk` 를 올리면 앱의 "업데이트 확인"과 **앱 시작 시 자동 업데이트 배너**가 자동으로 찾아냅니다.
+3. GitHub Release `v1.2.0` 에 `UNews_v1.2.0.apk` 를 올리면 앱의 "업데이트 확인"과 **앱 시작 시 자동 업데이트 배너**가 자동으로 찾아냅니다.
 4. 웹(PWA)은 `sw.js` 내용이 바뀌면 새 서비스 워커가 waiting 상태로 기다렸다가 앱 상단 `새 버전이 있어요 · [업데이트]` 배너를 띄웁니다(누르면 `SKIP_WAITING` 후 자동 새로고침).
 
 ---

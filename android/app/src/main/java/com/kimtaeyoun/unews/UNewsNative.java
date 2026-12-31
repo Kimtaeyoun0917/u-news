@@ -89,6 +89,13 @@ public final class UNewsNative {
         prefs().edit().putString(KEY_STATE, json == null ? "" : json).apply();
     }
 
+    /** JS가 넘기는 알림 대상 필터(키워드·지역·카테고리 notify, AND/OR 조건식 포함)를 저장한다.
+     *  백그라운드 JobService 가 앱이 꺼져 있어도 같은 기준으로 알림을 거른다. */
+    @JavascriptInterface
+    public void syncNotifyFilter(String json) {
+        prefs().edit().putString("notify_filter", json == null ? "" : json).apply();
+    }
+
     @JavascriptInterface
     public String getVersion() {
         try {
