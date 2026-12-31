@@ -31,8 +31,10 @@ final class UNewsScheduler {
                     .getSystemService(Context.JOB_SCHEDULER_SERVICE);
             if (js == null) return;
             js.cancel(JOB_ID);
-            if (intervalMinutes < 15) return; // 수동만
-            long period = Math.max(15, intervalMinutes) * 60L * 1000L;
+            if (intervalMinutes <= 0) return; // 수동만
+            // JobScheduler 의 setPeriodic 최소 간격은 15분이라 그보다 짧은 값은 15분으로 안전하게 보정한다
+            int mins = Math.max(15, Math.min(1440, intervalMinutes));
+            long period = mins * 60L * 1000L;
             JobInfo job = new JobInfo.Builder(JOB_ID,
                     new ComponentName(ctx.getApplicationContext(), UNewsJobService.class))
                     .setPeriodic(period)

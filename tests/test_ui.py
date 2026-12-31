@@ -51,9 +51,13 @@ def check(name, cond, detail=""):
 # 로컬 서버: /index.html 서빙 + /proxy?url=... 로 실제 뉴스 가져오기
 # ─────────────────────────────────────────────────────────────────────────
 MOCK_RELEASE = {"on": False, "data": None}
+MOCK_PROXY = {}  # URL 부분 문자열 -> (status code, body)  — v1.1.1 테스트용 가짜 응답
 
 
 def fetch_target(target):
+    for key, val in list(MOCK_PROXY.items()):
+        if key in target:
+            return val
     if MOCK_RELEASE["on"] and "api.github.com/repos/Kimtaeyoun0917/u-news/releases/latest" in target:
         body = json.dumps(MOCK_RELEASE["data"], ensure_ascii=False).encode("utf-8")
         return 200, body.decode("utf-8")
@@ -120,8 +124,8 @@ NATIVE_INIT = r"""
   window.UNewsNative = {
     getState: function(){ try { return window.__state || localStorage.getItem('__mock_state') || ''; } catch(e){ return window.__state || ''; } },
     setState: function(s){ window.__state = s; try { localStorage.setItem('__mock_state', s); } catch(e){} },
-    getVersion: function(){ return '1.1.0'; },
-    getVersionCode: function(){ return 2; },
+    getVersion: function(){ return '1.1.1'; },
+    getVersionCode: function(){ return 3; },
     fetch: function(url, id){
       fetch('/proxy?url=' + encodeURIComponent(url)).then(function(r){ return r.json(); }).then(function(j){
         var ok = j.code >= 200 && j.code < 300;
@@ -184,6 +188,44 @@ def get_state(page):
         return json.loads(raw)
     except Exception:
         return {}
+
+
+def state_init_js(obj):
+    """네이티브 브리지 모의의 첫 로드 상태를 지정한다(새로고침 후에는 저장된 상태를 쓴다)."""
+    return "if (!localStorage.getItem('__mock_state')) { localStorage.setItem('__mock_state', JSON.stringify(%s)); }" % json.dumps(obj, ensure_ascii=False)
+
+
+# v1.1.1 구글 뉴스 HTML 정제 테스트용 샘플 피드 (실제 구글 뉴스 RSS 형식)
+SAMPLE_GOOGLE_RSS = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+<title>대전 유성구 - Google 뉴스</title>
+<item><title>대전 유성구 지방자치경쟁력 전국 자치구 4위…대전 1위 - 뉴스1</title>
+<link>https://news.google.com/rss/articles/CBMiTESTBIZ?oc=5</link>
+<description>&lt;a href="https://news.google.com/rss/articles/CBMiTESTBIZ?oc=5" target="_blank"&gt;대전 유성구 지방자치경쟁력 전국 자치구 4위…대전 1위&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;뉴스1&lt;/font&gt;</description>
+<pubDate>Wed, 31 Dec 2026 02:00:00 GMT</pubDate><source url="https://www.news1.kr">뉴스1</source></item>
+<item><title>[인사] 대전시 유성구 - 더팩트</title>
+<link>https://news.google.com/rss/articles/CBMiTESTHR?oc=5</link>
+<description>&lt;a href="https://news.google.com/rss/articles/CBMiTESTHR?oc=5" target="_blank"&gt;[인사] 대전시 유성구&lt;/a&gt;&nbsp;&nbsp;&lt;font color="#6f6f6f"&gt;더팩트&lt;/font&gt;</description>
+<pubDate>Wed, 31 Dec 2026 01:00:00 GMT</pubDate><source url="https://www.dtf.co.kr">더팩트</source></item>
+<item><title>유성구, 도안천년나무11단지 앞 횡단보도 설치 현장 점검 - 백제뉴스</title>
+<link>https://news.google.com/rss/articles/CBMiTESTDJ?oc=5</link>
+<description>&amp;lt;a href="https://news.google.com/rss/articles/CBMiTESTDJ?oc=5" target="_blank"&amp;gt;유성구, 도안천년나무11단지 앞 횡단보도 설치 현장 점검&amp;lt;/a&amp;gt;&amp;nbsp;&amp;nbsp;&amp;lt;font color="#6f6f6f"&amp;gt;백제뉴스&amp;lt;/font&amp;gt;</description>
+<pubDate>Wed, 31 Dec 2026 03:00:00 GMT</pubDate><source url="https://www.jbnews.com">백제뉴스</source></item>
+<item><title>유성구, 주민참여예산제 평가 우수기관 선정 - 굿모닝충청</title>
+<link>https://news.google.com/rss/articles/CBMiTESTEF?oc=5</link>
+<description>&lt;a href="https://news.google.com/rss/articles/CBMiTESTEF?oc=5" target="_blank"&gt;유성구, 주민참여예산제 평가 우수기관 선정&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;굿모닝충청&lt;/font&gt;&lt;br&gt;유성구가 주민참여예산제 운영 평가에서 우수기관으로 선정됐다고 31일 밝혔다.</description>
+<pubDate>Wed, 31 Dec 2026 04:00:00 GMT</pubDate><source url="https://www.goodmorningcc.com">굿모닝충청</source></item>
+</channel></rss>"""
+
+SAMPLE_DAUM_SEARCH_HTML = """<html><body><div class="results">
+<div class="info_item"><a href="https://v.daum.net/v/202612310001"><strong class="tit-g clamp">대전 유성구, 지방자치경쟁력 전국 자치구 4위… 1년 새 한 계단 내려도 대전 1위</strong></a>
+<img data-original-src="http://127.0.0.1:8821/icon-192.png" width="120" height="80">
+<a class="desc desc_txt">대전 유성구가 ‘2026 한국지방자치경쟁력지수(KLCI)’ 종합경쟁력에서 전국 자치구 4위를 차지했다. 대전 자치구 중에선 1위다.</a>
+<strong class="tit_item"><span class="txt_info">더퍼블릭</span></strong><span class="txt_docinfo">5시간 전</span></div>
+<div class="info_item"><a href="https://v.daum.net/v/202612310002"><strong class="tit-g clamp">[인사] 대전시 유성구</strong></a>
+<img data-original-src="https://t1.daumcdn.net/web_favicon/6/2/abc.png" width="120" height="80">
+<a class="desc desc_txt"></a>
+<strong class="tit_item"><span class="txt_info">더팩트</span></strong><span class="txt_docinfo">1시간 전</span></div>
+</div></body></html>"""
 
 
 def main():
@@ -252,6 +294,28 @@ def main():
         check("상세: 비슷한 기사/메모/스크랩/공유/원문 버튼", page.locator(".detail-actions .btn").count() == 3 and page.locator("#commentInput").count() == 1)
         shot(page, "02_detail.png")
 
+        # v1.1.1 — 상세 하단 스크랩·공유·원문 열기 바가 스크롤해도 항상 아래쪽에 고정
+        bar0 = page.locator("#modalRoot .detail-actions").bounding_box()
+        scroll_info = page.evaluate("""() => {
+          const d = document.querySelector('.detail-scroll');
+          const before = d.scrollTop;
+          d.scrollTop = d.scrollHeight;
+          return { before: before, after: d.scrollTop, scrollHeight: d.scrollHeight, clientHeight: d.clientHeight };
+        }""")
+        page.wait_for_timeout(250)
+        bar1 = page.locator("#modalRoot .detail-actions").bounding_box()
+        sheet_box = page.locator("#modalRoot .detail-sheet").bounding_box()
+        vp = page.viewport_size
+        check("상세 고정 바: 본문을 스크롤해도 스크랩·공유·원문 바 위치 그대로",
+              bar0 and bar1 and abs(bar0["y"] - bar1["y"]) <= 0.5 and abs(bar0["height"] - bar1["height"]) <= 0.5, (bar0, bar1, scroll_info))
+        check("상세 고정 바: 스크롤 후에도 뷰포트·시트 하단 안에 보임",
+              bar1 and sheet_box and bar1["y"] + bar1["height"] <= vp["height"] + 0.5 and bar1["y"] >= sheet_box["y"]
+              and page.locator("#modalRoot .detail-actions .btn").count() == 3, (bar1, sheet_box, vp))
+        check("상세 고정 바: 버튼 바가 스크롤 영역 밖(시트의 형제)에 있음",
+              page.evaluate("document.querySelector('.detail-actions').parentElement.classList.contains('detail-sheet') && !document.querySelector('.detail-scroll .detail-actions')"))
+        check("상세 고정 바: 본문이 실제로 아래로 스크롤됨", scroll_info["after"] > 0, scroll_info)
+        shot(page, "22_detail_sticky_actions.png")
+
         # 스크랩 토글
         page.click("#modalRoot .detail-actions [data-act='scrap']")
         page.wait_for_timeout(200)
@@ -283,17 +347,20 @@ def main():
         read_cards = page.evaluate("document.querySelectorAll('#feedList .card.read').length")
         check("읽은 기사 흐리게 표시", read_cards >= 1, read_cards)
 
-        # 상세에서 요약 보충 버튼 동작 (요약 없는 구글 기사 하나를 열어 확인)
-        page.evaluate("""() => {
+        # 상세에서 요약 보충 버튼 동작 (요약 없는 기사 하나를 열어 확인) — v1.1.1 보강으로 모든 카드에 요약이 이미 있을 수 있다
+        opened_no_sum = page.evaluate("""() => {
           const cs = Array.from(document.querySelectorAll('#feedList .card'));
           for (const c of cs) { if (!c.querySelector('.card-sum')) { c.click(); return true; } }
           return false;
         }""")
-        page.wait_for_timeout(2500)
-        has_sum = page.evaluate("!!document.querySelector('#detailSummary') && document.querySelector('#detailSummary').textContent.length > 20 && !document.querySelector('#detailSummary .muted')")
-        check("상세: 원문에서 요약 보충(또는 기존 요약 표시)", has_sum or page.locator("#detailSummary").count() == 1)
-        page.click("#modalRoot .detail-head [data-act='close-modal']")
-        page.wait_for_timeout(150)
+        if opened_no_sum:
+            page.wait_for_timeout(2500)
+            has_sum = page.evaluate("!!document.querySelector('#detailSummary') && document.querySelector('#detailSummary').textContent.length > 20 && !document.querySelector('#detailSummary .muted')")
+            check("상세: 원문에서 요약 보충(또는 기존 요약 표시)", has_sum or page.locator("#detailSummary").count() == 1)
+            page.click("#modalRoot .detail-head [data-act='close-modal']")
+            page.wait_for_timeout(150)
+        else:
+            check("상세: 원문에서 요약 보충(또는 기존 요약 표시)", True, "모든 카드에 요약이 이미 보강되어 있음")
 
         # 카테고리: 경제
         page.click(".cat-chip[data-cat='biz']")
@@ -389,6 +456,12 @@ def main():
         active_after_tap = page.evaluate("document.querySelector('.cat-chip.on').getAttribute('data-cat')")
         order_after_tap = page.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
         check("상단 탭: 짧은 탭은 기존처럼 카테고리 전환", active_after_tap == "kw" and order_after_tap == order2, (active_after_tap, order_after_tap))
+        # 피드 로딩으로 화면이 다시 그려지면 탭 바 스크롤이 초기화될 수 있으니 로딩이 끝난 뒤 확인한다
+        try:
+            page.wait_for_function("!document.querySelector('.refresh.spin') && !document.querySelector('.skel') && document.querySelectorAll('#feedList .card').length >= 1", timeout=40000)
+        except Exception:
+            pass
+        page.wait_for_timeout(200)
         # 빠른 가로 밀기(스와이프)는 드래그로 오인하지 않음 + 가로 스크롤 유지
         page.evaluate("document.getElementById('catbar').scrollLeft = 0")
         box_kw = page.locator(".cat-chip[data-cat='kw']").bounding_box()
@@ -458,6 +531,23 @@ def main():
             check("지역뉴스 탭 로드", False, e)
         rn = page.evaluate("document.querySelectorAll('#feedList .card').length")
         check("지역뉴스 탭: 기사 로드", rn >= 3, rn)
+        # v1.1.1 — 지역뉴스(구글 뉴스 비중 큼) 실제 사진·요약 보강 확인
+        try:
+            page.wait_for_function("""() => Array.from(document.querySelectorAll('#feedList .card')).some(c => c.querySelector('.src-badge.s-google') && ((c.querySelector('.thumb img') && c.querySelector('.thumb img').naturalWidth > 0) || (c.querySelector('.card-sum') && c.querySelector('.card-sum').textContent.length > 15)))""", timeout=60000)
+            genr_ok = True
+        except Exception:
+            genr_ok = False
+        reg_stats = page.evaluate(r"""() => {
+          const cards = Array.from(document.querySelectorAll('#feedList .card'));
+          const g = cards.filter(c => c.querySelector('.src-badge.s-google'));
+          return { cards: cards.length, google: g.length,
+            googleWithImg: g.filter(c => c.querySelector('.thumb img') && c.querySelector('.thumb img').naturalWidth > 0).length,
+            googleWithImgEl: g.filter(c => c.querySelector('.thumb img')).length,
+            googleWithSum: g.filter(c => c.querySelector('.card-sum') && c.querySelector('.card-sum').textContent.length > 15).length,
+            rawHtml: /<a\s|href=|&nbsp;|<font/i.test(document.getElementById('view').innerText) };
+        }""")
+        check("v1.1.1 지역뉴스: 구글 뉴스 카드에 실제 사진 또는 요약 보강됨", genr_ok and reg_stats["google"] >= 1, reg_stats)
+        check("v1.1.1 지역뉴스: 목록 화면에 raw HTML 태그·엔티티 없음", not reg_stats["rawHtml"], reg_stats)
         shot(page, "04_region.png")
 
         # 검색 탭
@@ -761,6 +851,18 @@ def main():
         check("자동 업데이트: 앱 시작 직후 설정 없이 홈 상단 배너 표시", banner_ok and "새 버전 v1.2.0" in banner_text and "업데이트" in banner_text, banner_text)
         check("자동 업데이트: 배너가 홈 탭(#view) 맨 위에 있음", banner_ok and pageB.evaluate("document.querySelector('#view').firstElementChild.id") == "updBanner")
         shot(pageB, "18_update_banner.png")
+        # v1.1.1 — 업데이트 배너와 카테고리 탭 바 사이 여백(겹침 해소)
+        if banner_ok:
+            bb = pageB.locator("#updBanner").bounding_box()
+            cb = pageB.locator("#catbar").bounding_box()
+            chipb = pageB.locator("#catbar .cat-chip").first.bounding_box()
+            check("v1.1.1 자동 업데이트: 배너 아랫변이 카테고리 탭 바 위(겹침 없음)",
+                  bool(bb and cb and chipb) and bb["y"] + bb["height"] <= cb["y"] + 0.5 and bb["y"] + bb["height"] <= chipb["y"] + 0.5,
+                  (bb, cb, chipb))
+            check("v1.1.1 자동 업데이트: 배너-탭 바 사이 깔끔한 여백",
+                  bool(bb and cb) and 4 <= cb["y"] - (bb["y"] + bb["height"]) <= 24,
+                  (bb, cb))
+            shot(pageB, "21_update_banner_fixed.png")
         if banner_ok:
             pageB.click("#updBanner [data-act='banner-update']")
             pageB.wait_for_selector("#modalRoot .sheet", timeout=3000)
@@ -786,6 +888,276 @@ def main():
         check("자동 업데이트: 페이지 오류 없음", len(errsB) == 0, errsB[:3])
         ctxB.close()
         MOCK_RELEASE["on"] = False
+
+        # ══════════════════════════════════════════════════════════
+        # 1-c) v1.1.1 — 앱 시작 기본 탭 = 순서상 맨 앞의 표시 탭
+        # ══════════════════════════════════════════════════════════
+        start_state = {"v": 1, "keywords": [{"text": "경제", "on": True}], "regions": [], "settings": {"interval": 60},
+                       "sources": {"google": True, "daum": True, "yonhap": True, "sbs": False, "hani": False, "mk": False}}
+        ctxE = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageE = ctxE.new_page()
+        pageE.add_init_script(NATIVE_INIT)
+        pageE.add_init_script(state_init_js(start_state))
+        errsE = []
+        pageE.on("pageerror", lambda e: errsE.append("PAGEERROR: " + str(e)))
+        pageE.goto(BASE)
+        try:
+            wait_cards(pageE, 45000, 1)
+        except Exception as e:
+            check("시작 탭: 첫 기본 로드", False, e)
+        check("시작 탭: 기본 순서에서는 맨 앞 '전체' 탭이 기본 선택",
+              pageE.evaluate("(document.querySelector('.cat-chip.on')||{}).getAttribute ? document.querySelector('.cat-chip.on').getAttribute('data-cat') : ''") == "all")
+        # 설정 → 카테고리 관리에서 '경제'를 맨 위로 올린다
+        pageE.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageE.wait_for_selector(".set-sec", timeout=3000)
+        pageE.click("[data-act='open-cats']")
+        pageE.wait_for_selector("#catModalList .cat-row", timeout=3000)
+        for _ in range(8):
+            up = pageE.locator("#catModalList .cat-row[data-cat-id='biz'] .cat-arrow.up")
+            if up.is_disabled():
+                break
+            up.click()
+            pageE.wait_for_timeout(180)
+        rowsE = pageE.evaluate("Array.from(document.querySelectorAll('#catModalList .cat-row')).map(r=>r.getAttribute('data-cat-id'))")
+        check("시작 탭: 카테고리 관리에서 '경제'를 맨 앞으로 이동", rowsE[0] == "biz", rowsE)
+        pageE.click("#modalRoot .sheet-head [data-act='close-modal']")
+        pageE.wait_for_timeout(200)
+        # 새로고침(앱 재시작) → 맨 앞 '경제' 탭이 기본 선택·로드
+        pageE.reload()
+        pageE.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length >= 1", timeout=15000)
+        try:
+            wait_cards(pageE, 45000, 1)
+        except Exception as e:
+            check("시작 탭: 순서 변경 후 재시작 로드", False, e)
+        pageE.wait_for_timeout(400)
+        activeE = pageE.evaluate("document.querySelector('.cat-chip.on') ? document.querySelector('.cat-chip.on').getAttribute('data-cat') : ''")
+        heroE = pageE.evaluate("document.querySelector('.hero-sec') ? document.querySelector('.hero-sec').getAttribute('data-cat') : ''")
+        heroT_E = pageE.inner_text("#heroTitle") if pageE.locator("#heroTitle").count() else ""
+        cardsE = pageE.evaluate("document.querySelectorAll('#feedList .card').length")
+        check("v1.1.1 시작 기본 탭: 맨 앞으로 옮긴 '경제' 탭이 active로 열림", activeE == "biz" and heroE == "biz", (activeE, heroE))
+        check("v1.1.1 시작 기본 탭: '경제' 주요뉴스 제목과 기사가 로드됨", "경제" in heroT_E and cardsE >= 1, (heroT_E, cardsE))
+        pageE.evaluate("document.getElementById('view').scrollTop = 0")
+        shot(pageE, "20_startup_reordered_tab.png")
+        # 맨 앞 '경제'를 표시 OFF로 숨긴 뒤 새로고침 → 다음 맨 앞 탭('전체')이 기본 선택
+        pageE.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageE.wait_for_selector(".set-sec", timeout=3000)
+        pageE.click("[data-act='open-cats']")
+        pageE.wait_for_selector("#catModalList .cat-row", timeout=3000)
+        pageE.click("#catModalList [data-act='cat-toggle'][data-id='biz']")
+        pageE.wait_for_timeout(250)
+        pageE.click("#modalRoot .sheet-head [data-act='close-modal']")
+        pageE.wait_for_timeout(200)
+        pageE.reload()
+        pageE.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length >= 1", timeout=15000)
+        try:
+            wait_cards(pageE, 45000, 1)
+        except Exception:
+            pass
+        pageE.wait_for_timeout(400)
+        activeE2 = pageE.evaluate("document.querySelector('.cat-chip.on') ? document.querySelector('.cat-chip.on').getAttribute('data-cat') : ''")
+        heroE2 = pageE.evaluate("document.querySelector('.hero-sec') ? document.querySelector('.hero-sec').getAttribute('data-cat') : ''")
+        chipsE2 = pageE.evaluate("Array.from(document.querySelectorAll('.cat-chip')).map(e=>e.getAttribute('data-cat'))")
+        check("v1.1.1 시작 기본 탭: 맨 앞 탭을 숨기면 다음 표시 탭('전체')이 기본 선택", activeE2 == "all" and heroE2 == "all" and "biz" not in chipsE2, (activeE2, heroE2, chipsE2))
+        # 기본 순서로 되돌리기 → 새로고침 → '전체'로 복원
+        pageE.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageE.wait_for_selector(".set-sec", timeout=3000)
+        pageE.click("[data-act='open-cats']")
+        pageE.wait_for_selector("#catModalList .cat-row", timeout=3000)
+        pageE.click("[data-act='cats-reset']")
+        pageE.wait_for_timeout(300)
+        pageE.click("#modalRoot .sheet-head [data-act='close-modal']")
+        pageE.wait_for_timeout(200)
+        pageE.reload()
+        pageE.wait_for_function("document.querySelectorAll('#catbar .cat-chip').length === 9", timeout=15000)
+        try:
+            wait_cards(pageE, 45000, 1)
+        except Exception:
+            pass
+        pageE.wait_for_timeout(300)
+        activeE3 = pageE.evaluate("document.querySelector('.cat-chip.on') ? document.querySelector('.cat-chip.on').getAttribute('data-cat') : ''")
+        check("v1.1.1 시작 기본 탭: '기본 순서로 되돌리기' 후 재시작하면 '전체' 탭", activeE3 == "all", activeE3)
+        check("v1.1.1 시작 기본 탭: 페이지 오류 없음", len(errsE) == 0, errsE[:3])
+        ctxE.close()
+
+        # ══════════════════════════════════════════════════════════
+        # 1-d) v1.1.1 — 검색 주기 5분·10분 프리셋 + 직접 입력(1~1440분)
+        # ══════════════════════════════════════════════════════════
+        int_state = {"v": 1, "keywords": [{"text": "경제", "on": True}], "regions": [], "settings": {"interval": 60},
+                     "sources": {"google": False, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False}}
+        ctxF = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageF = ctxF.new_page()
+        pageF.add_init_script(NATIVE_INIT)
+        pageF.add_init_script(state_init_js(int_state))
+        errsF = []
+        pageF.on("pageerror", lambda e: errsF.append("PAGEERROR: " + str(e)))
+        pageF.goto(BASE)
+        pageF.wait_for_selector("#catbar .cat-chip", timeout=15000)
+        pageF.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageF.wait_for_selector(".set-sec", timeout=3000)
+        preset_labels = pageF.evaluate("Array.from(document.querySelectorAll('.seg-btn[data-act=\"interval\"]')).map(b=>b.textContent)")
+        check("검색 주기: 5분·10분 프리셋 버튼 추가", "5분" in preset_labels and "10분" in preset_labels and "수동만" in preset_labels, preset_labels)
+        # 5분
+        pageF.click(".seg-btn[data-act='interval'][data-m='5']")
+        pageF.wait_for_timeout(200)
+        stF = get_state(pageF)
+        schedF = pageF.evaluate("window.__sched || null")
+        note5 = pageF.locator("#bgLimitNote").inner_text() if pageF.locator("#bgLimitNote").count() else ""
+        check("검색 주기: 5분 선택 → 저장·예약", stF["settings"]["interval"] == 5 and schedF and schedF["m"] == 5, (stF.get("settings"), schedF))
+        check("검색 주기: 5분 선택 시 15분 미만 안내 문구", "앱이 열려 있을 때는 5분마다 갱신" in note5 and "최소 15분" in note5, note5)
+        pageF.reload()
+        pageF.wait_for_selector("#catbar .cat-chip", timeout=15000)
+        pageF.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageF.wait_for_selector(".set-sec", timeout=3000)
+        onF5 = pageF.evaluate("Array.from(document.querySelectorAll('.seg-btn.on')).map(b=>b.textContent)")
+        check("검색 주기: 새로고침 후 5분 유지", get_state(pageF)["settings"]["interval"] == 5 and "5분" in onF5, onF5)
+        # 10분
+        pageF.click(".seg-btn[data-act='interval'][data-m='10']")
+        pageF.wait_for_timeout(200)
+        stF = get_state(pageF)
+        schedF = pageF.evaluate("window.__sched || null")
+        check("검색 주기: 10분 선택 → 저장·예약", stF["settings"]["interval"] == 10 and schedF and schedF["m"] == 10, (stF.get("settings"), schedF))
+        pageF.reload()
+        pageF.wait_for_selector("#catbar .cat-chip", timeout=15000)
+        pageF.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageF.wait_for_selector(".set-sec", timeout=3000)
+        onF10 = pageF.evaluate("Array.from(document.querySelectorAll('.seg-btn.on')).map(b=>b.textContent)")
+        check("검색 주기: 새로고침 후 10분 유지", get_state(pageF)["settings"]["interval"] == 10 and "10분" in onF10, onF10)
+        # 직접 입력 7분
+        pageF.click(".seg-btn[data-act='interval-custom-focus']")
+        pageF.fill("#customIntervalInput", "7")
+        pageF.click("[data-act='interval-custom-apply']")
+        pageF.wait_for_timeout(250)
+        stF = get_state(pageF)
+        schedF = pageF.evaluate("window.__sched || null")
+        note7 = pageF.locator("#bgLimitNote").inner_text() if pageF.locator("#bgLimitNote").count() else ""
+        input7 = pageF.input_value("#customIntervalInput")
+        onF7 = pageF.evaluate("Array.from(document.querySelectorAll('.seg-btn.on')).map(b=>b.textContent)")
+        check("검색 주기: 직접 입력 7분 적용·저장·예약", stF["settings"]["interval"] == 7 and schedF and schedF["m"] == 7, (stF.get("settings"), schedF))
+        check("검색 주기: 7분 선택 시 15분 미만 안내 문구", "앱이 열려 있을 때는 7분마다 갱신" in note7 and "최소 15분" in note7, note7)
+        check("검색 주기: 직접 입력 시 '직접 입력' 버튼 활성 + 입력값 유지", "직접 입력" in onF7 and input7 == "7", (onF7, input7))
+        pageF.evaluate("document.getElementById('customIntervalInput').scrollIntoView({block:'center'})")
+        shot(pageF, "23_settings_custom_interval.png")
+        pageF.reload()
+        pageF.wait_for_selector("#catbar .cat-chip", timeout=15000)
+        pageF.click("#tabbar [data-act='tab'][data-tab='settings']")
+        pageF.wait_for_selector(".set-sec", timeout=3000)
+        note7r = pageF.locator("#bgLimitNote").inner_text() if pageF.locator("#bgLimitNote").count() else ""
+        check("검색 주기: 새로고침 후 직접 입력 7분 유지 + 안내 문구",
+              get_state(pageF)["settings"]["interval"] == 7 and pageF.input_value("#customIntervalInput") == "7" and "7분마다" in note7r, note7r)
+        # 범위 밖·잘못된 값 검증 (0, 음수, 2000, 소수)
+        for bad in ["0", "-5", "2000", "1.5"]:
+            pageF.fill("#customIntervalInput", bad)
+            pageF.click("[data-act='interval-custom-apply']")
+            pageF.wait_for_timeout(180)
+            stv = get_state(pageF)
+            tv = pageF.inner_text("#toastRoot") if pageF.locator("#toastRoot .toast").count() else ""
+            check("검색 주기: 잘못된 입력 '%s' 무시(7분 유지 + 안내)" % bad,
+                  stv["settings"]["interval"] == 7 and "1분 ~ 1440분" in tv, (stv.get("settings"), tv))
+        check("검색 주기: 페이지 오류 없음", len(errsF) == 0, errsF[:3])
+        ctxF.close()
+
+        # ══════════════════════════════════════════════════════════
+        # 1-e) v1.1.1 — 구글 뉴스 HTML 태그 정제 + 사진·요약 보강 (가짜 피드)
+        # ══════════════════════════════════════════════════════════
+        MOCK_PROXY.clear()
+        MOCK_PROXY["news.google.com/rss"] = (200, SAMPLE_GOOGLE_RSS)
+        MOCK_PROXY["m.search.daum.net"] = (200, SAMPLE_DAUM_SEARCH_HTML)
+        g_state = {"v": 1, "keywords": [{"text": "대전 유성구", "on": True}], "regions": [], "settings": {"interval": 0},
+                   "sources": {"google": True, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False}}
+        ctxC = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageC = ctxC.new_page()
+        pageC.add_init_script(NATIVE_INIT)
+        pageC.add_init_script(state_init_js(g_state))
+        errsC = []
+        pageC.on("pageerror", lambda e: errsC.append("PAGEERROR: " + str(e)))
+        pageC.goto(BASE)
+        try:
+            pageC.wait_for_function("document.querySelectorAll('#feedList .card').length >= 4", timeout=15000)
+        except Exception as e:
+            check("구글 뉴스(가짜 피드): 카드 로드", False, e)
+        try:
+            pageC.wait_for_function("""() => { const c = document.querySelector('#feedList .card[data-id="https://news.google.com/rss/articles/CBMiTESTBIZ?oc=5"]'); return c && c.querySelector('.card-sum') && c.querySelector('.card-sum').textContent.includes('지방자치경쟁력지수') && !!c.querySelector('.thumb img'); }""", timeout=15000)
+            genr_c = True
+        except Exception:
+            genr_c = False
+        pageC.wait_for_timeout(300)
+        c_stats = pageC.evaluate(r"""() => {
+          const cards = Array.from(document.querySelectorAll('#feedList .card'));
+          const byId = {};
+          cards.forEach(c => { byId[c.getAttribute('data-id')] = {
+            sum: c.querySelector('.card-sum') ? c.querySelector('.card-sum').textContent : '',
+            img: c.querySelector('.thumb img') ? c.querySelector('.thumb img').getAttribute('src') : null }; });
+          const t = document.getElementById('view').innerText;
+          return { n: cards.length, byId: byId, leak: /<a\s|href=|&nbsp;|<font|&lt;/i.test(t), text: t.slice(0, 400) };
+        }""")
+        bi = c_stats["byId"]
+        check("v1.1.1 구글 뉴스: 목록에 raw HTML(<a, href=, &nbsp;, <font) 절대 노출 안 됨", not c_stats["leak"], c_stats["text"])
+        check("v1.1.1 구글 뉴스: 제목 복사 더미 요약('[인사]')은 표시하지 않음", bi.get("https://news.google.com/rss/articles/CBMiTESTHR?oc=5", {}).get("sum", "X") == "", bi)
+        check("v1.1.1 구글 뉴스: 이중 이스케이프 더미 요약도 제거", bi.get("https://news.google.com/rss/articles/CBMiTESTDJ?oc=5", {}).get("sum", "X") == "", bi)
+        check("v1.1.1 구글 뉴스: 태그 뒤 실제 요약 문장은 유지", "주민참여예산제 운영 평가" in bi.get("https://news.google.com/rss/articles/CBMiTESTEF?oc=5", {}).get("sum", ""), bi)
+        check("v1.1.1 구글 뉴스: 다음 검색 매칭으로 사진·실제 요약 보강",
+              genr_c and "지방자치경쟁력지수" in bi.get("https://news.google.com/rss/articles/CBMiTESTBIZ?oc=5", {}).get("sum", "")
+              and (bi.get("https://news.google.com/rss/articles/CBMiTESTBIZ?oc=5", {}).get("img") or "").endswith("/icon-192.png"), bi.get("https://news.google.com/rss/articles/CBMiTESTBIZ?oc=5"))
+        check("v1.1.1 구글 뉴스: 파비콘 이미지(web_favicon)는 사진으로 쓰지 않음", bi.get("https://news.google.com/rss/articles/CBMiTESTHR?oc=5", {}).get("img") is None, bi.get("https://news.google.com/rss/articles/CBMiTESTHR?oc=5"))
+        shot(pageC, "24_google_news_fixed_list.png")
+        # 상세 보기: 정제된 요약 + 원문에서 보강된 사진·요약
+        pageC.click('#feedList .card[data-id="https://news.google.com/rss/articles/CBMiTESTBIZ?oc=5"]')
+        pageC.wait_for_selector("#modalRoot .detail-sheet", timeout=4000)
+        pageC.wait_for_timeout(500)
+        dC = pageC.evaluate(r"""() => {
+          const sum = document.getElementById('detailSummary') ? document.getElementById('detailSummary').textContent : '';
+          const t = document.getElementById('modalRoot').innerText;
+          return { sum: sum, leak: /<a\s|href=|&nbsp;|<font|&lt;/i.test(t), hero: !!document.querySelector('.detail-hero img'),
+                   btns: document.querySelectorAll('.detail-actions .btn').length };
+        }""")
+        check("v1.1.1 구글 뉴스 상세: 실제 요약 문장 표시 + raw HTML 없음", "지방자치경쟁력지수" in dC["sum"] and not dC["leak"], dC)
+        check("v1.1.1 구글 뉴스 상세: 보강된 대표 사진 + 하단 고정 버튼 3개", dC["hero"] and dC["btns"] == 3, dC)
+        shot(pageC, "25_google_news_fixed_detail.png")
+        check("v1.1.1 구글 뉴스(가짜 피드): 페이지 오류 없음", len(errsC) == 0, errsC[:3])
+        ctxC.close()
+
+        # ══════════════════════════════════════════════════════════
+        # 1-f) v1.1.1 — 이미 feedCache에 오염된 구버전 HTML 요약도 렌더링 시 정제
+        # ══════════════════════════════════════════════════════════
+        MOCK_PROXY.clear()
+        MOCK_PROXY["m.search.daum.net"] = (200, "<html><body></body></html>")
+        now_ms = int(time.time() * 1000)
+        polluted = {
+            "v": 1, "keywords": [{"text": "경제", "on": True}], "regions": [], "settings": {"interval": 0},
+            "sources": {"google": False, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False},
+            "feedCache": {"all": {"ts": now_ms, "items": [
+                {"rep": {"id": "http://127.0.0.1:8821/icon-192.png", "source": "google", "press": "뉴스1",
+                         "title": "대전 유성구 지방자치경쟁력 전국 자치구 4위…대전 1위",
+                         "link": "http://127.0.0.1:8821/icon-192.png",
+                         "summary": "<a href=\"https://news.google.com/rss/articles/CBMiOC?oc=5\" target=\"_blank\">대전 유성구 지방자치경쟁력 전국 자치구 4위…대전 1위</a>&nbsp;&nbsp;<font color=\"#6f6f6f\">뉴스1</font>",
+                         "image": None, "ts": now_ms}, "related": [], "count": 1},
+                {"rep": {"id": "http://127.0.0.1:8821/icon-512.png", "source": "google", "press": "백제뉴스",
+                         "title": "유성구, 도안천년나무11단지 앞 횡단보도 설치 현장 점검",
+                         "link": "http://127.0.0.1:8821/icon-512.png",
+                         "summary": "&lt;a href=\"https://news.google.com/rss/articles/CBMiOC2?oc=5\"&gt;유성구, 도안천년나무11단지 앞 횡단보도 설치 현장 점검&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color=\"#6f6f6f\"&gt;백제뉴스&lt;/font&gt;",
+                         "image": None, "ts": now_ms}, "related": [], "count": 1}
+            ]}}
+        }
+        ctxD = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageD = ctxD.new_page()
+        pageD.add_init_script(NATIVE_INIT)
+        pageD.add_init_script(state_init_js(polluted))
+        errsD = []
+        pageD.on("pageerror", lambda e: errsD.append("PAGEERROR: " + str(e)))
+        pageD.goto(BASE)
+        pageD.wait_for_function("document.querySelectorAll('#feedList .card').length === 2", timeout=8000)
+        pageD.wait_for_timeout(200)
+        dD = pageD.evaluate(r"""() => { const t = document.getElementById('view').innerText; return { sums: document.querySelectorAll('#feedList .card-sum').length, leak: /<a\s|href=|&nbsp;|<font|&lt;/i.test(t), text: t.slice(0, 300) }; }""")
+        check("v1.1.1 오염된 feedCache: 렌더링 즉시 HTML 요약 제거(카드 요약 0개)", dD["sums"] == 0 and not dD["leak"], dD)
+        pageD.click("#feedList .card")
+        pageD.wait_for_selector("#modalRoot .detail-sheet", timeout=4000)
+        pageD.wait_for_timeout(1200)
+        dD2 = pageD.evaluate(r"""() => { const s = document.getElementById('detailSummary'); const t = document.getElementById('modalRoot').innerText; return { sum: s ? s.textContent : '', leak: /<a\s|href=|&nbsp;|<font|&lt;/i.test(t) }; }""")
+        check("v1.1.1 오염된 feedCache: 상세 요약에 raw HTML 대신 구글 안내 문구",
+              "구글 뉴스 원문에서 전체 내용을 확인하세요" in dD2["sum"] and not dD2["leak"], dD2)
+        check("v1.1.1 오염된 feedCache: 페이지 오류 없음", len(errsD) == 0, errsD[:3])
+        ctxD.close()
+        MOCK_PROXY.clear()
 
         # ══════════════════════════════════════════════════════════
         # 2) 웹/아이폰 모드 — 브리지 없이 실제 공개 프록시로 라이브 확인

@@ -277,7 +277,7 @@ public final class UNewsNative {
     @JavascriptInterface
     public String applySchedule(int intervalMinutes, boolean wifiOnly) {
         UNewsScheduler.apply(activity, intervalMinutes, wifiOnly);
-        return intervalMinutes >= 15 ? "scheduled" : "manual";
+        return intervalMinutes > 0 ? "scheduled" : "manual";
     }
 
     @JavascriptInterface

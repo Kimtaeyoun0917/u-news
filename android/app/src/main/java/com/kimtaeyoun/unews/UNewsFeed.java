@@ -64,7 +64,15 @@ final class UNewsFeed {
 
     static String stripTags(String s) {
         if (s == null) return "";
-        return unescape(s.replaceAll("<[^>]+>", " ")).replaceAll("\\s+", " ").trim();
+        String out = s;
+        for (int i = 0; i < 4; i++) {
+            String before = out;
+            out = out.replaceAll("(?is)<script.*?</script>", " ").replaceAll("(?is)<style.*?</style>", " ");
+            out = out.replaceAll("<[^>]*>", " ");
+            out = unescape(out);
+            if (out.equals(before)) break;
+        }
+        return out.replaceAll("<[^>]*>", " ").replaceAll("[\\u00a0\\s]+", " ").trim();
     }
 
     /** 구글 뉴스 RSS(XML)에서 제목·링크·언론사·시각을 뽑는다. */
@@ -78,8 +86,8 @@ final class UNewsFeed {
             String link = tag(LINK, block);
             String date = tag(DATE, block);
             String source = tag(SOURCE, block);
-            title = unescape(title).trim();
-            source = unescape(source).trim();
+            title = stripTags(title);
+            source = stripTags(source);
             if (!source.isEmpty() && title.endsWith(" - " + source)) {
                 title = title.substring(0, title.length() - (" - " + source).length()).trim();
             }
