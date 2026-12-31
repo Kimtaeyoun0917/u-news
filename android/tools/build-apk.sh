@@ -10,7 +10,7 @@
 #   KS_ALIAS     키 별칭 (기본: unews)
 #   KS_PASS      키 비밀번호 (키 파일을 새로 만들 때도 이 값 사용)
 #   OUT          중간 산출물 폴더 (기본: android/build)
-#   VERSION_CODE / VERSION_NAME (기본: 3 / 1.1.1)
+#   VERSION_CODE / VERSION_NAME (기본: 4 / 1.1.2)
 #
 # 사용: android/tools/build-apk.sh [/출력/경로.apk]
 #
@@ -33,8 +33,8 @@ KS_PASS=${KS_PASS:?KS_PASS 를 지정하세요}
 OUT=${OUT:-$ANDROID_DIR/build}
 APK_OUT=${1:-$REPO_DIR/UNews.apk}
 PKG=com.kimtaeyoun.unews
-VERSION_CODE=${VERSION_CODE:-3}
-VERSION_NAME=${VERSION_NAME:-1.1.1}
+VERSION_CODE=${VERSION_CODE:-4}
+VERSION_NAME=${VERSION_NAME:-1.1.2}
 
 export PATH="$JAVA_HOME/bin:$PATH"
 

@@ -6,7 +6,7 @@
 
 | 구분 | 주소 |
 |---|---|
-| 🤖 **안드로이드 APK (v1.1.1)** | [UNews_v1.1.1.apk 내려받기](https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.1.1/UNews_v1.1.1.apk) · [릴리스 페이지](https://github.com/Kimtaeyoun0917/u-news/releases/latest) |
+| 🤖 **안드로이드 APK (v1.1.2)** | [UNews_v1.1.2.apk 내려받기](https://github.com/Kimtaeyoun0917/u-news/releases/download/v1.1.2/UNews_v1.1.2.apk) · [릴리스 페이지](https://github.com/Kimtaeyoun0917/u-news/releases/latest) |
 | 📱 **아이폰 · PC 웹 (PWA)** | <https://kimtaeyoun0917.github.io/u-news/> — Safari에서 **공유 → 홈 화면에 추가** |
 | 💻 **소스** | <https://github.com/Kimtaeyoun0917/u-news> |
 
@@ -27,6 +27,9 @@
 - **구독 키워드**: 여러 단어를 켜고 끄며 추가/삭제. 인기 추천 키워드 칩 제공.
 - **지역뉴스**: 전국 17개 시·도와 주요 시·군·구(대전 5개 구, 서울 주요 구, 경기 주요 시 등)를 **다중 선택**하면
   지역별 뉴스 쿼리를 자동으로 만들어 모읍니다. (예: `대전 서구`, `대전 유성구`)
+  - **하위 지역 탭 (v1.1.2)**: `지역뉴스` 탭을 열면 상단 카테고리 탭 아래에 선택한 지역이 각각 독립된 하위 탭으로 나타납니다(`유성구`·`동구`·`중구`·`대전광역시`). 라벨은 짧은 이름을 쓰고, 다른 시·도의 같은 구 이름(`중구` 등)이 겹치면 `대전 중구` / `대구 중구`처럼 시·도 접두어를 자동으로 붙입니다. 맨 끝에 `지역 전체`(모든 선택 지역 합쳐보기)와 `+ 지역` 버튼이 있고, `지역뉴스` 탭을 열면 첫 번째 활성 하위 탭이 기본 선택됩니다.
+  - **하위 탭별 분리 피드·주요뉴스·캐시**: 하위 탭을 누르면 그 지역 기사만으로 목록과 큰 사진 주요뉴스 캐러셀을 교체합니다(`유성구 주요뉴스`, `대전광역시 주요뉴스`, `지역 전체 주요뉴스` …). 캐시는 `region:<지역 쿼리>`·`region:all` 키로 따로 저장해 탭 전환이 즉시 이뤄지고 다른 지역 기사가 섞이지 않습니다. 보던 하위 탭이 사라지면(제거·OFF) 첫 번째 활성 탭으로 자동 이동합니다.
+  - **하위 탭 순서 변경**: 하위 지역 탭을 약 0.35초 길게 눌러 좌우로 끌면 순서가 바뀌어 저장됩니다. `지역뉴스 선택` 모달 상단 목록에서도 `≡` 손잡이 드래그·▲▼·ON/OFF 스위치·× 제거로 순서와 표시를 정리할 수 있습니다.
 - **비슷한 뉴스 묶기**: 제목을 한글 2-gram으로 비교(자카드 유사도)해 같은 사건 기사를 하나의 카드로 묶고
   `비슷한 기사 N건` 배지를 답니다. 카드를 열면 묶인 기사 목록(언론사별 제목·링크)이 보입니다.
 - **카드**: 썸네일 사진 · 제목 · 한줄 요약 · 언론사/소스 배지 · 상대 시각(`12분 전`) · 읽음 표시 · 빠른 스크랩·공유.
@@ -128,23 +131,23 @@ export ANDROID_JAR=/path/to/platforms/android-34/android.jar
 export KEYSTORE=/path/to/u-news.keystore     # 다음 버전 덮어쓰기 설치에 같은 키가 꼭 필요
 export KS_ALIAS=unews
 export KS_PASS='...'
-export VERSION_CODE=3
-export VERSION_NAME=1.1.1
+export VERSION_CODE=4
+export VERSION_NAME=1.1.2
 
-bash android/tools/build-apk.sh ./UNews_v1.1.1.apk
+bash android/tools/build-apk.sh ./UNews_v1.1.2.apk
 ```
 
 - 패키지 `com.kimtaeyoun.unews` · `minSdk 26` · `targetSdk 34` · 순수 Java + WebView(AndroidX 없음)
 - 아이콘: `python3 tools/make_icons.py`
 - 자동 테스트(Playwright, 390×844): `python3 tests/test_ui.py`
-  - 자동 확인 152개: 네이티브 모드(브리지 모의 + 로컬 `/proxy`로 실제 뉴스) 140개(정치 탭·상단 탭 길게 눌러 드래그·카테고리 관리·자동 업데이트 배너·시작 기본 탭·상세 고정 버튼 바·검색 주기 5/10분·직접 입력·구글 뉴스 HTML 정제/오염 캐시/사진·요약 보강 포함) + 웹 모드 라이브 12개(지역뉴스·정치·경제 탭 전환 시 주요뉴스 제목 교체와 캐러셀·카드 실제 이미지 로드, rss2json 막혔을 때 r.jina.ai 대체 경로 포함)
+  - 자동 확인 189개: 네이티브 모드(브리지 모의 + 로컬 `/proxy`로 실제 뉴스) 177개(정치 탭·상단 탭 길게 눌러 드래그·카테고리 관리·자동 업데이트 배너·시작 기본 탭·상세 고정 버튼 바·검색 주기 5/10분·직접 입력·구글 뉴스 HTML 정제/오염 캐시/사진·요약 보강 + **v1.1.2 지역뉴스 하위 탭 37개**: 하위 탭 바·기본 선택·탭별 분리 피드/주요뉴스/캐시·드래그 순서 변경·모달 ≡/▲▼/ON·OFF/제거·중복 구 이름 접두어 포함) + 웹 모드 라이브 12개(지역뉴스·정치·경제 탭 전환 시 주요뉴스 제목 교체와 캐러셀·카드 실제 이미지 로드, rss2json 막혔을 때 r.jina.ai 대체 경로 포함)
 
 ### 프로젝트 구조
 ```
 docs/                      GitHub Pages (PWA: 아이폰·PC 웹)
   index.html               앱 UI 전체(HTML+CSS+JS 한 파일)
   manifest.webmanifest · sw.js · icon-192/512.png · apple-touch-icon.png
-  release-notes-1.0.0.md · release-notes-1.1.0.md · release-notes-1.1.1.md
+  release-notes-1.0.0.md · release-notes-1.1.0.md · release-notes-1.1.1.md · release-notes-1.1.2.md
 android/
   app/src/main/AndroidManifest.xml
   app/src/main/java/com/kimtaeyoun/unews/
@@ -177,7 +180,7 @@ tools/make_icons.py
 ### 새 버전 내는 법
 1. `docs/index.html` 의 `APP_VERSION`(웹 배너·캐시 이름)을 올리고 `APK_URL` 도 새 릴리스로 바꾸고, `sw.js` 의 `CACHE` 도 올립니다.
 2. 빌드할 때 `VERSION_CODE`(정수 증가) · `VERSION_NAME`(예: 1.1.0)을 바꿔 APK를 만듭니다.
-3. GitHub Release `v1.1.1` 에 `UNews_v1.1.1.apk` 를 올리면 앱의 "업데이트 확인"과 **앱 시작 시 자동 업데이트 배너**가 자동으로 찾아냅니다.
+3. GitHub Release `v1.1.2` 에 `UNews_v1.1.2.apk` 를 올리면 앱의 "업데이트 확인"과 **앱 시작 시 자동 업데이트 배너**가 자동으로 찾아냅니다.
 4. 웹(PWA)은 `sw.js` 내용이 바뀌면 새 서비스 워커가 waiting 상태로 기다렸다가 앱 상단 `새 버전이 있어요 · [업데이트]` 배너를 띄웁니다(누르면 `SKIP_WAITING` 후 자동 새로고침).
 
 ---

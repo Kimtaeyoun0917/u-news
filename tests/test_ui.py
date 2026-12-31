@@ -52,6 +52,7 @@ def check(name, cond, detail=""):
 # ─────────────────────────────────────────────────────────────────────────
 MOCK_RELEASE = {"on": False, "data": None}
 MOCK_PROXY = {}  # URL 부분 문자열 -> (status code, body)  — v1.1.1 테스트용 가짜 응답
+PROXY_LOG = []  # /proxy 로 나간 실제 요청 URL 기록(캐시 전환 시 재요청 여부 확인용)
 
 
 def fetch_target(target):
@@ -80,6 +81,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/proxy":
             qs = urllib.parse.parse_qs(u.query)
             target = qs.get("url", [""])[0]
+            PROXY_LOG.append(target)
             code, body = fetch_target(target)
             out = json.dumps({"code": code, "body": body}).encode("utf-8")
             self.send_response(200)
@@ -124,8 +126,8 @@ NATIVE_INIT = r"""
   window.UNewsNative = {
     getState: function(){ try { return window.__state || localStorage.getItem('__mock_state') || ''; } catch(e){ return window.__state || ''; } },
     setState: function(s){ window.__state = s; try { localStorage.setItem('__mock_state', s); } catch(e){} },
-    getVersion: function(){ return '1.1.1'; },
-    getVersionCode: function(){ return 3; },
+    getVersion: function(){ return '1.1.2'; },
+    getVersionCode: function(){ return 4; },
     fetch: function(url, id){
       fetch('/proxy?url=' + encodeURIComponent(url)).then(function(r){ return r.json(); }).then(function(j){
         var ok = j.code >= 200 && j.code < 300;
@@ -226,6 +228,23 @@ SAMPLE_DAUM_SEARCH_HTML = """<html><body><div class="results">
 <a class="desc desc_txt"></a>
 <strong class="tit_item"><span class="txt_info">더팩트</span></strong><span class="txt_docinfo">1시간 전</span></div>
 </div></body></html>"""
+
+
+def make_google_rss(query_token, titles, id_prefix, reals=None):
+    """v1.1.2 지역 하위 탭 테스트용 — 구글 뉴스 RSS 형식(HTML 태그 섞인 설명)의 가짜 피드."""
+    reals = reals or {}
+    items = []
+    for i, t in enumerate(titles):
+        link = "https://news.google.com/rss/articles/CBMi%s%d?oc=5" % (id_prefix, i)
+        press = "테스트일보"
+        desc = '&lt;a href="%s" target="_blank"&gt;%s&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;%s&lt;/font&gt;' % (link, t, press)
+        if i in reals:
+            desc += '&lt;br&gt;' + reals[i]
+        items.append('<item><title>%s - %s</title><link>%s</link><description>%s</description>'
+                     '<pubDate>Wed, 31 Dec 2026 0%d:00:00 GMT</pubDate><source url="https://example.com">%s</source></item>'
+                     % (t, press, link, desc, i + 1, press))
+    return ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>' + query_token +
+            ' - Google 뉴스</title>' + ''.join(items) + '</channel></rss>')
 
 
 def main():
@@ -1157,6 +1176,377 @@ def main():
               "구글 뉴스 원문에서 전체 내용을 확인하세요" in dD2["sum"] and not dD2["leak"], dD2)
         check("v1.1.1 오염된 feedCache: 페이지 오류 없음", len(errsD) == 0, errsD[:3])
         ctxD.close()
+        MOCK_PROXY.clear()
+
+        # ══════════════════════════════════════════════════════════
+        # 1-g) v1.1.2 — 지역뉴스 하위 지역 탭(유성구·동구·중구·대전광역시·지역 전체)
+        # ══════════════════════════════════════════════════════════
+        MOCK_PROXY.clear()
+        PROXY_LOG.clear()
+        q_enc = lambda s: urllib.parse.quote(s)
+        feed_yu = make_google_rss("대전 유성구", [
+            "대전 유성구 지방자치경쟁력 전국 자치구 4위…대전 1위",
+            "유성구 도안신호등 설치 점검",
+            "유성구 주민참여예산제 우수기관 선정",
+        ], "YU", reals={1: "유성구가 도안 일대 교차로 신호등과 횡단보도를 점검했다고 밝혔다."})
+        feed_dg = make_google_rss("대전 동구", [
+            "동구 대전역 상권 활성화 추진",
+            "동구 철도관사촌 정비",
+            "동구 소제동 카페거리 축제",
+        ], "DG")
+        feed_jg = make_google_rss("대전 중구", [
+            "중구 중앙시장 야시장 개장",
+            "중구 성심당 거리 안전 점검",
+            "중구 부사동 도시재생 추진",
+        ], "JG")
+        feed_dj = make_google_rss("대전광역시", [
+            "대전시 대덕특구 연구단지 확장",
+            "대전시 시내버스 노선 개편",
+            "대전시 겨울빛 축제 개최",
+        ], "DJ")
+        feed_djjg = make_google_rss("대구 중구", [
+            "대구 중구 동성로 축제 개최",
+            "대구 중구 약령시 한방문화축제",
+        ], "DJJG")
+        EMPTY_RSS = '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>empty</title></channel></rss>'
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대전 유성구") + "&hl="] = (200, feed_yu)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대전 동구") + "&hl="] = (200, feed_dg)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대전 중구") + "&hl="] = (200, feed_jg)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대전") + "&hl="] = (200, feed_dj)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("대구 중구") + "&hl="] = (200, feed_djjg)
+        MOCK_PROXY["news.google.com/rss/search?q=" + q_enc("경제") + "&hl="] = (200, EMPTY_RSS)
+        MOCK_PROXY["news.google.com/rss?"] = (200, EMPTY_RSS)
+        MOCK_PROXY["m.search.daum.net"] = (200, SAMPLE_DAUM_SEARCH_HTML)
+        MOCK_PROXY["news.google.com/rss/articles"] = (404, "")
+
+        sub_state = {
+            "v": 1, "keywords": [{"text": "경제", "on": True}],
+            "regions": [
+                {"name": "대전 유성구", "query": "대전 유성구", "on": True},
+                {"name": "대전 동구", "query": "대전 동구", "on": True},
+                {"name": "대전 중구", "query": "대전 중구", "on": True},
+                {"name": "대전광역시", "query": "대전", "on": True},
+            ],
+            "cats": [
+                {"id": "region", "on": True}, {"id": "all", "on": True}, {"id": "kw", "on": True},
+                {"id": "head", "on": True}, {"id": "politics", "on": True}, {"id": "biz", "on": True},
+                {"id": "tech", "on": True}, {"id": "society", "on": True}, {"id": "sports", "on": True},
+            ],
+            "settings": {"interval": 0, "cluster": True, "thumbs": True},
+            "sources": {"google": True, "daum": False, "yonhap": False, "sbs": False, "hani": False, "mk": False},
+        }
+        ctxG = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pageG = ctxG.new_page()
+        pageG.add_init_script(NATIVE_INIT)
+        pageG.add_init_script(state_init_js(sub_state))
+        errsG = []
+        pageG.on("pageerror", lambda e: errsG.append("PAGEERROR: " + str(e)))
+
+        def sub_info(pg):
+            return pg.evaluate(r"""() => {
+              const act = document.querySelector('#regSubbar .reg-chip.on');
+              return {
+                subs: Array.from(document.querySelectorAll('#regSubbar .reg-chip')).map(b => b.textContent.trim()),
+                subQs: Array.from(document.querySelectorAll('#regSubbar .reg-chip:not(.all):not(.add)')).map(b => b.getAttribute('data-q')),
+                active: act ? act.getAttribute('data-q') : '',
+                heroTitle: document.getElementById('heroTitle') ? document.getElementById('heroTitle').textContent : '',
+                heroHint: document.getElementById('heroHint') ? document.getElementById('heroHint').textContent : '',
+                heroCat: document.querySelector('.hero-sec') ? document.querySelector('.hero-sec').getAttribute('data-cat') : '',
+                heroSub: document.querySelector('.hero-sec') ? document.querySelector('.hero-sec').getAttribute('data-sub') : '',
+                titles: Array.from(document.querySelectorAll('#feedList .card-title')).map(e => e.textContent),
+                spinner: !!document.querySelector('.refresh.spin'),
+                skel: !!document.querySelector('.skel')
+              };
+            }""")
+
+        def all_have(titles, tok):
+            return len(titles) > 0 and all(tok in t for t in titles)
+
+        def none_have(titles, toks):
+            return all(all(tk not in t for tk in toks) for t in titles)
+
+        pageG.goto(BASE)
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=15000)
+        except Exception as e:
+            check("v1.1.2 지역 하위 탭: 첫 로드", False, e)
+        pageG.wait_for_timeout(300)
+        gi = sub_info(pageG)
+        check("v1.1.2 지역 하위 탭: 지역뉴스 탭 진입 시 하위 탭 바(유성구·동구·중구·대전광역시·지역 전체·+ 지역)",
+              gi["subs"] == ["유성구", "동구", "중구", "대전광역시", "지역 전체", "+ 지역"], gi["subs"])
+        check("v1.1.2 지역 하위 탭: 첫 번째 활성 하위 탭(유성구) 기본 선택 + '유성구 주요뉴스'",
+              gi["active"] == "대전 유성구" and gi["heroCat"] == "region" and gi["heroSub"] == "대전 유성구"
+              and gi["heroTitle"] == "유성구 주요뉴스" and "유성구" in gi["heroHint"], gi)
+        check("v1.1.2 지역 하위 탭: 유성구 기사만 표시(다른 지역 기사 섞임 없음)",
+              all_have(gi["titles"], "유성구") and none_have(gi["titles"], ["동구", "중구", "대전시"]), gi["titles"])
+        # v1.1.1 구글 뉴스 HTML 정제 + 다음 뉴스 검색 매칭 보강이 하위 탭에서도 동작
+        try:
+            pageG.wait_for_function("""() => Array.from(document.querySelectorAll('#feedList .card')).some(c => c.querySelector('.card-sum') && c.querySelector('.card-sum').textContent.includes('지방자치경쟁력지수') && c.querySelector('.thumb img'))""", timeout=8000)
+            genr_g = True
+        except Exception:
+            genr_g = False
+        pageG.wait_for_timeout(300)
+        gclean = pageG.evaluate(r"""() => {
+          const cards = Array.from(document.querySelectorAll('#feedList .card')).map(c => ({
+            title: c.querySelector('.card-title') ? c.querySelector('.card-title').textContent : '',
+            sum: c.querySelector('.card-sum') ? c.querySelector('.card-sum').textContent : '',
+            img: c.querySelector('.thumb img') ? c.querySelector('.thumb img').getAttribute('src') : null }));
+          const t = document.getElementById('view').innerText;
+          const bad = t.indexOf('<a ') !== -1 || t.indexOf('href=') !== -1 || t.indexOf('&nbsp;') !== -1 || t.indexOf('<font') !== -1 || t.indexOf('&lt;') !== -1;
+          return { cards: cards, leak: bad };
+        }""")
+        check("v1.1.2 지역 하위 탭: 구글 뉴스 HTML 태그 정제(목록에 raw HTML·엔티티 없음)", not gclean["leak"], gclean["leak"])
+        check("v1.1.2 지역 하위 탭: 다음 뉴스 검색 매칭으로 사진·실제 요약 보강",
+              genr_g and any("지방자치경쟁력지수" in c["sum"] and (c["img"] or "").endswith("/icon-192.png") for c in gclean["cards"]), gclean["cards"])
+        shot(pageG, "26_region_subtabs_yuseong.png")
+
+        # 동구 하위 탭
+        pageG.click("#regSubbar .reg-chip[data-q='대전 동구']")
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=8000)
+        except Exception as e:
+            check("v1.1.2 하위 탭 전환: 동구 로드", False, e)
+        pageG.wait_for_timeout(250)
+        gd = sub_info(pageG)
+        check("v1.1.2 하위 탭 전환[동구]: 활성 탭·주요뉴스 제목·힌트가 동구로 바뀜",
+              gd["active"] == "대전 동구" and gd["heroSub"] == "대전 동구" and gd["heroTitle"] == "동구 주요뉴스" and "동구" in gd["heroHint"], gd)
+        check("v1.1.2 하위 탭 전환[동구]: 동구 기사만 표시(유성구·중구·대전광역시 기사 없음)",
+              all_have(gd["titles"], "동구") and none_have(gd["titles"], ["유성구", "중구", "대전시"]), gd["titles"])
+        # 중구 하위 탭
+        pageG.click("#regSubbar .reg-chip[data-q='대전 중구']")
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=8000)
+        except Exception as e:
+            check("v1.1.2 하위 탭 전환: 중구 로드", False, e)
+        pageG.wait_for_timeout(250)
+        gj = sub_info(pageG)
+        check("v1.1.2 하위 탭 전환[중구]: 활성 탭·주요뉴스 제목이 중구로 바뀜",
+              gj["active"] == "대전 중구" and gj["heroSub"] == "대전 중구" and gj["heroTitle"] == "중구 주요뉴스", (gj["active"], gj["heroTitle"], gj["heroSub"]))
+        check("v1.1.2 하위 탭 전환[중구]: 중구 기사만 표시",
+              all_have(gj["titles"], "중구") and none_have(gj["titles"], ["유성구", "동구", "대전시"]), gj["titles"])
+        # 대전광역시 하위 탭
+        pageG.click("#regSubbar .reg-chip[data-q='대전']")
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=8000)
+        except Exception as e:
+            check("v1.1.2 하위 탭 전환: 대전광역시 로드", False, e)
+        pageG.wait_for_timeout(250)
+        gdj = sub_info(pageG)
+        check("v1.1.2 하위 탭 전환[대전광역시]: 활성 탭·주요뉴스 제목이 대전광역시로 바뀜",
+              gdj["active"] == "대전" and gdj["heroSub"] == "대전" and gdj["heroTitle"] == "대전광역시 주요뉴스", (gdj["active"], gdj["heroTitle"], gdj["heroSub"]))
+        check("v1.1.2 하위 탭 전환[대전광역시]: 대전광역시 기사만 표시",
+              all_have(gdj["titles"], "대전시") and none_have(gdj["titles"], ["유성구", "동구", "중구"]), gdj["titles"])
+        shot(pageG, "27_region_subtabs_daejeon.png")
+        # 지역 전체 하위 탭
+        pageG.click("#regSubbar .reg-chip[data-q='all']")
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#feedList .card').length >= 6 && !document.querySelector('.skel')", timeout=8000)
+        except Exception as e:
+            check("v1.1.2 하위 탭 전환: 지역 전체 로드", False, e)
+        pageG.wait_for_timeout(300)
+        ga = sub_info(pageG)
+        ja = " ".join(ga["titles"])
+        check("v1.1.2 하위 탭[지역 전체]: '지역 전체 주요뉴스' + 선택한 모든 지역 기사 합쳐 표시",
+              ga["active"] == "all" and ga["heroSub"] == "all" and ga["heroTitle"] == "지역 전체 주요뉴스"
+              and all(tok in ja for tok in ["유성구", "동구", "중구", "대전시"]) and len(ga["titles"]) >= 8,
+              (ga["heroTitle"], ga["titles"]))
+        pageG.wait_for_timeout(300)
+        stG = get_state(pageG)
+        cache_keys = set(stG.get("feedCache", {}).keys())
+        need_keys = {"region:대전 유성구", "region:대전 동구", "region:대전 중구", "region:대전", "region:all"}
+        check("v1.1.2 하위 탭 캐시: 지역별 키(region:<query>)와 region:all 로 따로 저장", need_keys.issubset(cache_keys), sorted(cache_keys))
+
+        # 다른 카테고리 갔다가 지역뉴스 탭을 다시 열면 첫 번째 활성 하위 탭이 기본 선택
+        pageG.click(".cat-chip[data-cat='kw']")
+        pageG.wait_for_timeout(350)
+        pageG.click(".cat-chip[data-cat='region']")
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=8000)
+        except Exception as e:
+            check("v1.1.2 지역뉴스 탭 재진입 로드", False, e)
+        pageG.wait_for_timeout(200)
+        gr = sub_info(pageG)
+        check("v1.1.2 지역뉴스 탭 재진입: 첫 번째 활성 하위 탭(유성구) 기본 선택 + 유성구 주요뉴스",
+              gr["active"] == "대전 유성구" and gr["heroTitle"] == "유성구 주요뉴스", (gr["active"], gr["heroTitle"]))
+        check("v1.1.2 지역뉴스 탭 재진입: 유성구 기사만 표시",
+              all_have(gr["titles"], "유성구") and none_have(gr["titles"], ["동구", "중구", "대전시"]), gr["titles"])
+
+        # 캐시에서 즉시 뜨는지: 동구 다녀온 뒤 유성구로 전환 — 새 구글 뉴스 요청 없이 즉시 표시
+        yu_key = "news.google.com/rss/search?q=" + q_enc("대전 유성구")
+        pageG.click("#regSubbar .reg-chip[data-q='대전 동구']")
+        pageG.wait_for_timeout(300)
+        before_cnt = sum(1 for t in PROXY_LOG if yu_key in t)
+        pageG.click("#regSubbar .reg-chip[data-q='대전 유성구']")
+        pageG.wait_for_timeout(250)
+        gi2 = sub_info(pageG)
+        after_cnt = sum(1 for t in PROXY_LOG if yu_key in t)
+        check("v1.1.2 하위 탭 캐시: 유성구로 돌아오면 캐시에서 즉시 표시(스켈레톤·로딩 없음)",
+              gi2["active"] == "대전 유성구" and gi2["heroTitle"] == "유성구 주요뉴스" and len(gi2["titles"]) >= 2 and not gi2["spinner"] and not gi2["skel"],
+              (gi2["active"], gi2["titles"], gi2["spinner"], gi2["skel"]))
+        check("v1.1.2 하위 탭 캐시: 캐시 전환 시 유성구 뉴스 재요청 없음", before_cnt == after_cnt and after_cnt >= 1, (before_cnt, after_cnt))
+
+        # 하위 탭 길게 눌러 드래그(350ms) 순서 변경
+        pageG.evaluate("document.getElementById('regSubbar').scrollLeft = 0")
+        pageG.wait_for_timeout(150)
+        bd = pageG.locator("#regSubbar .reg-chip[data-q='대전 동구']").bounding_box()
+        by = pageG.locator("#regSubbar .reg-chip[data-q='대전 유성구']").bounding_box()
+        pageG.mouse.move(bd["x"] + bd["width"] / 2, bd["y"] + bd["height"] / 2)
+        pageG.mouse.down()
+        pageG.wait_for_timeout(150)
+        early_reg_drag = pageG.locator(".reg-chip.dragging").count() == 1
+        pageG.wait_for_timeout(320)
+        reg_drag_on = pageG.evaluate("!!document.querySelector('.reg-chip.dragging') && document.body.classList.contains('reg-dragging')")
+        check("v1.1.2 하위 탭 드래그: 350ms 길게 누르면 드래그 상태(떠오름·흔들림)", reg_drag_on and not early_reg_drag, (reg_drag_on, early_reg_drag))
+        pageG.mouse.move(by["x"] + 4, by["y"] + by["height"] / 2, steps=8)
+        pageG.wait_for_timeout(120)
+        pageG.mouse.up()
+        pageG.wait_for_timeout(500)
+        gord = pageG.evaluate("Array.from(document.querySelectorAll('#regSubbar .reg-chip:not(.all):not(.add)')).map(b=>b.getAttribute('data-q'))")
+        stG = get_state(pageG)
+        reg_qs = [r["query"] for r in stG.get("regions", [])]
+        g_after = sub_info(pageG)
+        check("v1.1.2 하위 탭 드래그: 동구를 맨 앞으로 옮겨 순서 변경", gord == ["대전 동구", "대전 유성구", "대전 중구", "대전"], gord)
+        check("v1.1.2 하위 탭 드래그: 바뀐 순서가 state.regions에 저장", reg_qs == ["대전 동구", "대전 유성구", "대전 중구", "대전"], reg_qs)
+        check("v1.1.2 하위 탭 드래그: 드래그 후 상태 해제 + 보던 탭(유성구) 유지",
+              pageG.locator(".reg-chip.dragging").count() == 0 and not pageG.evaluate("document.body.classList.contains('reg-dragging')")
+              and g_after["active"] == "대전 유성구" and g_after["heroTitle"] == "유성구 주요뉴스", (g_after["active"], g_after["heroTitle"]))
+
+        # 새로고침(재시작) → 순서 유지 + 첫 번째 활성 하위 탭(동구)이 기본 선택
+        pageG.reload()
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#regSubbar .reg-chip').length === 6 && document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=15000)
+        except Exception as e:
+            check("v1.1.2 하위 탭: 순서 변경 후 재시작 로드", False, e)
+        pageG.wait_for_timeout(300)
+        g_re = sub_info(pageG)
+        check("v1.1.2 하위 탭: 재시작 후 바뀐 순서 유지",
+              g_re["subQs"] == ["대전 동구", "대전 유성구", "대전 중구", "대전"] and g_re["subs"][:4] == ["동구", "유성구", "중구", "대전광역시"], (g_re["subQs"], g_re["subs"]))
+        check("v1.1.2 하위 탭: 재시작 시 첫 번째 탭이 바뀌어 '동구 주요뉴스'가 기본 선택",
+              g_re["active"] == "대전 동구" and g_re["heroTitle"] == "동구 주요뉴스" and g_re["heroSub"] == "대전 동구", (g_re["active"], g_re["heroTitle"]))
+        check("v1.1.2 하위 탭: 재시작 후에도 동구 기사만 표시",
+              all_have(g_re["titles"], "동구") and none_have(g_re["titles"], ["유성구", "중구", "대전시"]), g_re["titles"])
+        pageG.evaluate("document.getElementById('view').scrollTop = 0")
+        shot(pageG, "28_region_subtabs_reordered.png")
+
+        # 지역 선택 모달: ≡ 손잡이 드래그·▲▼·ON/OFF·제거
+        pageG.click("#regSubbar .reg-chip.add")
+        pageG.wait_for_selector("#regionSelected .reg-row", timeout=4000)
+        m_rows = pageG.evaluate("Array.from(document.querySelectorAll('#regionSelected .reg-row')).map(r=>r.getAttribute('data-reg-q'))")
+        m_counts = pageG.evaluate("""() => ({
+          handles: document.querySelectorAll("#regionSelected .reg-handle").length,
+          switches: document.querySelectorAll("#regionSelected [data-act='region-on']").length,
+          ups: document.querySelectorAll("#regionSelected .cat-arrow.up").length,
+          downs: document.querySelectorAll("#regionSelected .cat-arrow.down").length,
+          removes: document.querySelectorAll("#regionSelected [data-act='region-toggle']").length
+        })""")
+        check("v1.1.2 지역 모달: 선택된 지역 목록에 ≡ 손잡이·ON/OFF 스위치·▲▼·제거 버튼",
+              m_counts == {"handles": 4, "switches": 4, "ups": 4, "downs": 4, "removes": 4} and m_rows == ["대전 동구", "대전 유성구", "대전 중구", "대전"], (m_rows, m_counts))
+        shot(pageG, "29_region_modal_reorder.png")
+        # ≡ 손잡이 드래그: 대전광역시를 맨 위로
+        h_dj = pageG.locator("#regionSelected .reg-row[data-reg-q='대전'] .reg-handle").bounding_box()
+        r_top = pageG.locator("#regionSelected .reg-row[data-reg-q='대전 동구']").bounding_box()
+        pageG.mouse.move(h_dj["x"] + h_dj["width"] / 2, h_dj["y"] + h_dj["height"] / 2)
+        pageG.mouse.down()
+        pageG.wait_for_timeout(60)
+        modal_drag_on = pageG.locator("#regionSelected .reg-row.dragging").count() == 1
+        pageG.mouse.move(h_dj["x"] + h_dj["width"] / 2, r_top["y"] + 4, steps=10)
+        pageG.wait_for_timeout(100)
+        pageG.mouse.up()
+        pageG.wait_for_timeout(400)
+        m_rows2 = pageG.evaluate("Array.from(document.querySelectorAll('#regionSelected .reg-row')).map(r=>r.getAttribute('data-reg-q'))")
+        stG = get_state(pageG)
+        reg_qs2 = [r["query"] for r in stG.get("regions", [])]
+        check("v1.1.2 지역 모달: ≡ 드래그로 순서 변경(대전광역시→맨 위) + state.regions 저장",
+              modal_drag_on and m_rows2 == ["대전", "대전 동구", "대전 유성구", "대전 중구"] and reg_qs2 == m_rows2, (modal_drag_on, m_rows2, reg_qs2))
+        # ▲▼ 버튼: 대전광역시를 한 칸 아래로 → 다시 위로
+        pageG.click("#regionSelected [data-act='region-down'][data-q='대전']")
+        pageG.wait_for_timeout(250)
+        m_rows3 = pageG.evaluate("Array.from(document.querySelectorAll('#regionSelected .reg-row')).map(r=>r.getAttribute('data-reg-q'))")
+        check("v1.1.2 지역 모달: ▼ 버튼으로 한 칸 아래 이동", m_rows3 == ["대전 동구", "대전", "대전 유성구", "대전 중구"], m_rows3)
+        pageG.click("#regionSelected [data-act='region-up'][data-q='대전']")
+        pageG.wait_for_timeout(250)
+        m_rows4 = pageG.evaluate("Array.from(document.querySelectorAll('#regionSelected .reg-row')).map(r=>r.getAttribute('data-reg-q'))")
+        check("v1.1.2 지역 모달: ▲ 버튼으로 한 칸 위로 이동", m_rows4 == ["대전", "대전 동구", "대전 유성구", "대전 중구"], m_rows4)
+        # 모달 닫고 새로고침 → 모달에서 바꾼 순서 유지, 첫 탭 = 대전광역시
+        pageG.click("#modalRoot .sheet-head [data-act='close-refresh']")
+        pageG.wait_for_timeout(250)
+        pageG.reload()
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#regSubbar .reg-chip').length === 6 && document.querySelectorAll('#feedList .card').length >= 2 && !document.querySelector('.skel')", timeout=15000)
+        except Exception as e:
+            check("v1.1.2 지역 모달: 순서 변경 후 재시작 로드", False, e)
+        pageG.wait_for_timeout(250)
+        gm = sub_info(pageG)
+        check("v1.1.2 지역 모달: 재시작 후 순서 유지 + 첫 하위 탭이 대전광역시로 변경",
+              gm["subQs"] == ["대전", "대전 동구", "대전 유성구", "대전 중구"] and gm["active"] == "대전" and gm["heroTitle"] == "대전광역시 주요뉴스", (gm["subQs"], gm["active"], gm["heroTitle"]))
+
+        # ON/OFF 스위치 + 현재 탭이 사라질 때 자동 이동
+        pageG.click("#regSubbar .reg-chip.add")
+        pageG.wait_for_selector("#regionSelected .reg-row", timeout=4000)
+        pageG.click("#regionSelected [data-act='region-on'][data-q='대전 동구']")
+        pageG.wait_for_timeout(350)
+        stG = get_state(pageG)
+        on_map = {r["query"]: r.get("on", True) for r in stG.get("regions", [])}
+        g_off1 = sub_info(pageG)
+        check("v1.1.2 지역 모달: ON/OFF 스위치로 동구 끄면 하위 탭에서 빠짐(현재 탭 유지)",
+              on_map.get("대전 동구") is False and g_off1["subs"] == ["대전광역시", "유성구", "중구", "지역 전체", "+ 지역"]
+              and g_off1["active"] == "대전" and g_off1["heroTitle"] == "대전광역시 주요뉴스", (on_map, g_off1["subs"], g_off1["active"]))
+        check("v1.1.2 지역 모달: 끈 지역은 목록에 남고 OFF 표시",
+              pageG.locator("#regionSelected .reg-row[data-reg-q='대전 동구'].off").count() == 1
+              and pageG.locator("#regionSelected [data-act='region-on'][data-q='대전 동구']").get_attribute("aria-checked") == "false")
+        pageG.click("#regionSelected [data-act='region-on'][data-q='대전']")
+        try:
+            pageG.wait_for_function("document.querySelector('#regSubbar .reg-chip.on') && document.querySelector('#regSubbar .reg-chip.on').getAttribute('data-q') === '대전 유성구'", timeout=5000)
+        except Exception as e:
+            check("v1.1.2 지역 모달: 현재 탭 OFF 시 첫 활성 탭 이동", False, e)
+        pageG.wait_for_timeout(300)
+        g_off2 = sub_info(pageG)
+        check("v1.1.2 지역 모달: 현재 보던 하위 탭을 끄면 첫 번째 활성 탭(유성구)으로 자동 이동",
+              g_off2["active"] == "대전 유성구" and g_off2["heroTitle"] == "유성구 주요뉴스"
+              and g_off2["subs"] == ["유성구", "중구", "지역 전체", "+ 지역"] and all_have(g_off2["titles"], "유성구"),
+              (g_off2["active"], g_off2["subs"], g_off2["titles"]))
+        # 다시 켜기
+        pageG.click("#regionSelected [data-act='region-on'][data-q='대전']")
+        pageG.wait_for_timeout(250)
+        pageG.click("#regionSelected [data-act='region-on'][data-q='대전 동구']")
+        pageG.wait_for_timeout(350)
+        stG = get_state(pageG)
+        check("v1.1.2 지역 모달: 스위치로 다시 켜면 저장",
+              all(r.get("on", True) for r in stG.get("regions", [])) and len(stG.get("regions", [])) == 4, stG.get("regions"))
+        # 중복 구 이름 자동 접두어: 대구 중구를 추가하면 '대전 중구' / '대구 중구'
+        pageG.click("#regionList [data-act='region-toggle'][data-name='대구 중구']")
+        try:
+            pageG.wait_for_function("document.querySelectorAll('#regSubbar .reg-chip:not(.all):not(.add)').length === 5", timeout=5000)
+        except Exception as e:
+            check("v1.1.2 하위 탭 라벨: 중복 구 이름 추가", False, e)
+        pageG.wait_for_timeout(250)
+        gdup = sub_info(pageG)
+        check("v1.1.2 하위 탭 라벨: 다른 시·도 같은 구 이름(중구)은 시·도 접두어로 구분",
+              gdup["subs"] == ["대전광역시", "동구", "유성구", "대전 중구", "대구 중구", "지역 전체", "+ 지역"]
+              and gdup["subQs"] == ["대전", "대전 동구", "대전 유성구", "대전 중구", "대구 중구"], (gdup["subs"], gdup["subQs"]))
+        pageG.click("#regionList [data-act='region-toggle'][data-name='대구 중구']")
+        pageG.wait_for_timeout(350)
+        gundup = sub_info(pageG)
+        check("v1.1.2 하위 탭 라벨: 중복이 사라지면 다시 짧은 이름(중구)으로",
+              gundup["subs"] == ["대전광역시", "동구", "유성구", "중구", "지역 전체", "+ 지역"], gundup["subs"])
+        # 현재 보던 하위 탭(유성구)을 목록에서 제거하면 첫 활성 탭(대전광역시)으로 자동 이동
+        pageG.click("#regionSelected [data-act='region-toggle'][data-name='대전 유성구']")
+        try:
+            pageG.wait_for_function("document.querySelector('#regSubbar .reg-chip.on') && document.querySelector('#regSubbar .reg-chip.on').getAttribute('data-q') === '대전'", timeout=5000)
+        except Exception as e:
+            check("v1.1.2 지역 모달: 현재 탭 제거 시 첫 활성 탭 이동", False, e)
+        pageG.wait_for_timeout(300)
+        grem = sub_info(pageG)
+        stG = get_state(pageG)
+        check("v1.1.2 지역 모달: 제거로 현재 하위 탭이 사라지면 첫 번째 활성 탭(대전광역시)으로 자동 이동",
+              grem["active"] == "대전" and grem["heroTitle"] == "대전광역시 주요뉴스"
+              and [r["query"] for r in stG.get("regions", [])] == ["대전", "대전 동구", "대전 중구"]
+              and grem["subs"] == ["대전광역시", "동구", "중구", "지역 전체", "+ 지역"],
+              (grem["active"], grem["subs"], [r["query"] for r in stG.get("regions", [])]))
+        pageG.click("#modalRoot .sheet-head [data-act='close-refresh']")
+        pageG.wait_for_timeout(200)
+        check("v1.1.2 지역 하위 탭: 페이지 오류 없음", len(errsG) == 0, errsG[:5])
+        ctxG.close()
         MOCK_PROXY.clear()
 
         # ══════════════════════════════════════════════════════════

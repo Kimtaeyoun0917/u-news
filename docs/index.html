@@ -97,11 +97,24 @@ html[data-theme="dark"] .cat-chip.on{background:var(--accent);color:#0a1020}
 @keyframes catWiggle{0%,100%{transform:scale(1.06) rotate(-1.5deg)}50%{transform:scale(1.06) rotate(1.5deg)}}
 body.cat-dragging{-webkit-user-select:none;user-select:none}
 
+/* ================= 지역 하위 탭 바 ================= */
+.subbar{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:relative;z-index:2}
+.subbar::-webkit-scrollbar{display:none}
+.reg-chip{flex:none;padding:6px 12px;border-radius:999px;font-size:.8rem;font-weight:700;color:var(--text);background:var(--card);border:1px solid var(--line);white-space:nowrap;transition:background .15s,color .15s;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-x}
+.reg-chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.reg-chip.all{color:var(--sub)}
+.reg-chip.all.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+html[data-theme="dark"] .reg-chip.all.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.reg-chip.add{border-style:dashed;color:var(--sub);background:transparent}
+.reg-chip.pressing{transform:scale(.96)}
+.reg-chip.dragging{transform:scale(1.06);box-shadow:var(--shadow-lift);background:var(--accent);color:var(--on-accent);z-index:6;animation:catWiggle .38s ease-in-out infinite;transition:none}
+body.reg-dragging{-webkit-user-select:none;user-select:none}
+
 /* ================= 히어로 캐러셀 ================= */
 .hero-sec{margin:0 0 4px}
 .hero-head{display:flex;align-items:baseline;gap:8px;padding:2px 16px 8px}
-.hero-title{font-size:.88rem;font-weight:800;letter-spacing:-.01em}
-.hero-hint{font-size:.7rem;color:var(--sub)}
+.hero-title{font-size:.88rem;font-weight:800;letter-spacing:-.01em;flex:none;white-space:nowrap}
+.hero-hint{font-size:.7rem;color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hero-track{
   display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
   padding:2px 16px 6px;scrollbar-width:none;
@@ -330,6 +343,17 @@ html[data-theme="dark"] .src-badge.s-mk{background:#231f4d;color:#a5a0ff}
 .cat-arrow.up svg{transform:rotate(-90deg)}
 .cat-arrow.down svg{transform:rotate(90deg)}
 
+/* 지역 선택 목록(순서·ON/OFF·제거) */
+.reg-sel-list{display:flex;flex-direction:column;padding:4px 0 2px}
+.reg-row{display:flex;align-items:center;gap:6px;padding:7px 4px;border-bottom:1px solid var(--line);background:var(--sheet);transition:box-shadow .12s}
+.reg-row.off .reg-row-label{color:var(--sub)}
+.reg-row.dragging{box-shadow:var(--shadow-lift);border-radius:12px;background:var(--chip);position:relative;z-index:3;transform:scale(1.015)}
+.reg-handle{display:inline-flex;align-items:center;justify-content:center;width:32px;height:36px;border-radius:10px;background:var(--chip);color:var(--sub);font-size:1.05rem;font-weight:900;letter-spacing:-.05em;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:none}
+.reg-handle:active{cursor:grabbing;background:var(--accent-soft);color:var(--accent)}
+.reg-row-label{flex:1;min-width:0;font-size:.9rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reg-row .cat-arrow{width:28px;height:32px}
+.reg-row .icon-btn.small{width:30px;height:30px}
+
 /* ================= 토스트 ================= */
 #toastRoot{position:fixed;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom));z-index:200;display:flex;justify-content:center;pointer-events:none}
 .toast{background:var(--toast);color:var(--toast-text);padding:10px 16px;border-radius:999px;font-size:.82rem;font-weight:650;box-shadow:var(--shadow-lift);animation:toastIn .2s ease;max-width:88%;text-align:center}
@@ -376,13 +400,13 @@ var UA = navigator.userAgent || '';
 var IS_IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 var IS_STANDALONE = false;
 try { IS_STANDALONE = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) {}
-var APP_VERSION = '1.1.1';
+var APP_VERSION = '1.1.2';
 var STORE_KEY = 'UNEWS_STATE_V1';
 var REPO = 'Kimtaeyoun0917/u-news';
 var PAGES_URL = 'https://kimtaeyoun0917.github.io/u-news/';
 var RELEASE_API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
 var RELEASES_URL = 'https://github.com/' + REPO + '/releases/latest';
-var APK_URL = 'https://github.com/' + REPO + '/releases/download/v1.1.1/UNews_v1.1.1.apk';
+var APK_URL = 'https://github.com/' + REPO + '/releases/download/v1.1.2/UNews_v1.1.2.apk';
 
 function currentVersion() {
   if (NATIVE) { try { var v = NATIVE.getVersion(); if (v) return v; } catch (e) {} }
@@ -1132,6 +1156,57 @@ function mkUrl() { return 'https://www.mk.co.kr/rss/30000001/'; }
 function onKeywords() { return state.keywords.filter(function (k) { return k.on && String(k.text || '').trim(); }); }
 function onRegions() { return state.regions.filter(function (r) { return r.on !== false && r.query; }); }
 
+/* 지역 하위 탭 — 선택한 지역 순서 그대로. 라벨은 짧게(대전 유성구 → 유성구),
+   시·도 전체는 이름 유지(대전광역시), 서로 다른 시·도의 같은 구 이름(중구 등)은 시·도 접두어로 구분한다. */
+function regionSubLabels() {
+  var rgs = onRegions();
+  var infos = rgs.map(function (r) {
+    var nm = String(r.name || '');
+    var isSido = Object.prototype.hasOwnProperty.call(REGION_SHORT, nm);
+    if (isSido) return { r: r, base: nm, isSido: true, prefix: REGION_SHORT[nm] };
+    var sp = nm.indexOf(' ');
+    return { r: r, base: (sp > 0 ? nm.slice(sp + 1) : nm) || nm, isSido: false, prefix: sp > 0 ? nm.slice(0, sp) : '' };
+  });
+  var counts = {};
+  infos.forEach(function (x) { if (!x.isSido) counts[x.base] = (counts[x.base] || 0) + 1; });
+  var out = {};
+  infos.forEach(function (x) {
+    var label = x.base;
+    if (!x.isSido && counts[x.base] > 1 && x.prefix) label = x.prefix + ' ' + x.base;
+    out[x.r.query] = label;
+  });
+  return out;
+}
+function regionSubLabel(q) {
+  if (q === 'all') return '지역 전체';
+  var labels = regionSubLabels();
+  if (labels[q]) return labels[q];
+  for (var i = 0; i < state.regions.length; i++) {
+    if (state.regions[i].query === q) return state.regions[i].name || q;
+  }
+  return q;
+}
+/* 현재 선택된 지역 하위 탭: 'all' | 지역 query | null(선택한 지역 없음) */
+var regionSub = null;
+function ensureRegionSub() {
+  var rgs = onRegions();
+  if (!rgs.length) { regionSub = null; return null; }
+  if (regionSub === 'all') return 'all';
+  if (regionSub) {
+    for (var i = 0; i < rgs.length; i++) if (rgs[i].query === regionSub) return regionSub;
+  }
+  regionSub = rgs[0].query;
+  return regionSub;
+}
+/* 피드 캐시 키 — 지역뉴스는 하위 탭별로 region:<query> / region:all 로 분리한다 */
+function feedKeyFor(cat) {
+  if (cat === 'region') {
+    var s = ensureRegionSub();
+    return s ? ('region:' + s) : 'region';
+  }
+  return cat;
+}
+
 function buildTasks(cat) {
   var t = [];
   var S = state.sources;
@@ -1156,8 +1231,10 @@ function buildTasks(cat) {
     kws.slice(0, 4).forEach(function (q) { g('search', q); });
     kws.slice(0, NATIVE ? 3 : 2).forEach(function (q) { d('search', q); });
   } else if (cat === 'region') {
-    rgs.slice(0, 4).forEach(function (q) { g('search', q); });
-    rgs.slice(0, NATIVE ? 3 : 2).forEach(function (q) { d('search', q); });
+    var sc = ensureRegionSub();
+    var rq = sc === 'all' ? rgs.slice(0, 4) : (sc ? [sc] : []);
+    rq.forEach(function (q) { g('search', q); });
+    rq.slice(0, NATIVE ? 3 : 2).forEach(function (q) { d('search', q); });
   } else if (cat === 'head') {
     g('top');
     d('home');
@@ -1372,8 +1449,9 @@ function slimCluster(c) {
 /* ================================================================
    피드 상태 · 새로고침
    ================================================================ */
-var feed = { tab: 'kw', items: [], ts: 0, loading: false, error: null };
+var feed = { key: 'kw', items: [], ts: 0, loading: false, error: null };
 var lastRaw = null;           // 마지막으로 받은 원본 기사 목록(묶기·제외어 토글 시 재요청 없이 다시 계산)
+var lastRawKey = null;         // lastRaw 가 속한 피드 키(지역 하위 탭 포함)
 var currentTab = 'home';       // home | search | scrap | settings
 var currentCat = 'all';
 var slides = [];
@@ -1394,23 +1472,32 @@ function isStale(ts) {
   return (Date.now() - ts) > min * 60000;
 }
 
-function cacheFeed(cat) {
+function cacheFeed(key) {
   state.feedCache = state.feedCache || {};
-  state.feedCache[cat] = { ts: feed.ts, items: feed.items.slice(0, 40).map(slimCluster) };
-  // 오래된 탭 캐시 정리(최대 6개)
+  state.feedCache[key] = { ts: feed.ts, items: feed.items.slice(0, 40).map(slimCluster) };
+  // 오래된 캐시 정리(지역 하위 탭별 캐시를 남기기 위해 최대 12개)
   var keys = Object.keys(state.feedCache);
-  if (keys.length > 6) {
+  if (keys.length > 12) {
     keys.sort(function (a, b) { return (state.feedCache[a].ts || 0) - (state.feedCache[b].ts || 0); });
-    for (var i = 0; i < keys.length - 6; i++) delete state.feedCache[keys[i]];
+    for (var i = 0; i < keys.length - 12; i++) delete state.feedCache[keys[i]];
   }
   saveState();
 }
 
+/* 캐시 키에 맞는 피드 껍데기를 만들고 캐시가 있으면 즉시 채운다. key==='region' 은 선택 지역 0개(빈 상태). */
+function loadFeedForKey(key) {
+  if (key === 'region') { feed = { key: key, items: [], ts: 0, loading: false, error: null }; return; }
+  var cache = state.feedCache && state.feedCache[key];
+  if (cache && cache.items) feed = { key: key, items: cleanFeedClusters(cache.items), ts: cache.ts, loading: false, error: null };
+  else feed = { key: key, items: [], ts: 0, loading: false, error: null };
+}
+
 async function refreshFeed(cat, manual) {
   cat = cat || currentCat;
+  var key = feedKeyFor(cat);
   var seq = ++feedSeq;
   webEnrichQueue = []; // 이전 탭에서 밀린 사진 보충 대기열은 버리고 새 탭 기사를 먼저 보충한다
-  feed.tab = cat; feed.loading = true; feed.error = null;
+  feed.key = key; feed.loading = true; feed.error = null;
   if (currentTab === 'home') render(true);
 
   var tasks = buildTasks(cat);
@@ -1422,8 +1509,8 @@ async function refreshFeed(cat, manual) {
     return;
   }
   var raw = await runTasks(tasks);
-  if (seq !== feedSeq) return; // 그사이 다른 탭 요청이 시작됨
-  lastRaw = raw;
+  if (seq !== feedSeq) return; // 그사이 다른 탭·하위 탭 요청이 시작됨
+  lastRaw = raw; lastRawKey = key;
   var clusters = mergeAndCluster(raw);
   if (clusters.length > 70) clusters = clusters.slice(0, 70);
   feed.loading = false;
@@ -1436,7 +1523,7 @@ async function refreshFeed(cat, manual) {
   }
   feed.items = clusters;
   feed.ts = Date.now();
-  cacheFeed(cat);
+  cacheFeed(key);
   if (currentTab === 'home') render(true);
   if (manual) toast(clusters.length + '건을 불러왔어요');
   enrichSlideImages();
@@ -1444,10 +1531,11 @@ async function refreshFeed(cat, manual) {
 
 /** 묶기·제외어 설정을 바꿨을 때 원본이 있으면 네트워크 요청 없이 다시 계산한다. */
 function reclusterCurrent() {
-  if (lastRaw && feed.tab === currentCat) {
+  var key = feedKeyFor(currentCat);
+  if (lastRaw && lastRawKey === key && feed.key === key) {
     var cl = mergeAndCluster(lastRaw);
     feed.items = cl.length > 70 ? cl.slice(0, 70) : cl;
-    if (feed.items.length) cacheFeed(currentCat);
+    if (feed.items.length) cacheFeed(key);
     if (currentTab === 'home') render(true);
   } else {
     if (currentTab === 'home') render(true);
@@ -1457,7 +1545,7 @@ function reclusterCurrent() {
 
 function emptyReason(cat) {
   if (cat === 'kw') return 'no-keywords';
-  if (cat === 'region') return 'no-regions';
+  if (cat === 'region') return onRegions().length ? 'no-sources' : 'no-regions';
   var anySource = false;
   for (var k in state.sources) if (state.sources[k]) anySource = true;
   if (!anySource) return 'no-sources';
@@ -1466,10 +1554,10 @@ function emptyReason(cat) {
 
 function maybeAutoRefresh(first) {
   var cat = currentCat;
-  var cache = state.feedCache && state.feedCache[cat];
-  if (feed.tab !== cat) {
-    feed = { tab: cat, items: [], ts: 0, loading: false, error: null };
-    if (cache && cache.items) { feed.items = cleanFeedClusters(cache.items); feed.ts = cache.ts; }
+  var key = feedKeyFor(cat);
+  if (feed.key !== key) {
+    feedSeq++;
+    loadFeedForKey(key);
   }
   if (!feed.ts) { refreshFeed(cat, false); return; }
   if (autoAllowed() && isStale(feed.ts)) refreshFeed(cat, false);
@@ -1479,13 +1567,58 @@ function setCat(cat) {
   if (currentCat === cat) return;
   if (!visibleCats().some(function (c) { return c.id === cat; })) return;
   currentCat = cat;
+  if (cat === 'region') { regionSub = null; ensureRegionSub(); } // 지역뉴스 탭을 열면 첫 번째 활성 하위 탭
   heroScrollLeft = 0;
-  feed = { tab: cat, items: [], ts: 0, loading: false, error: null };
-  var cache = state.feedCache && state.feedCache[cat];
-  if (cache && cache.items) { feed.items = cleanFeedClusters(cache.items); feed.ts = cache.ts; }
+  feedSeq++;
+  var key = feedKeyFor(cat);
+  loadFeedForKey(key);
   render(false);
   var v = $('#view'); if (v) v.scrollTop = 0;
+  if (cat === 'region' && !onRegions().length) { feed.error = 'no-regions'; render(true); return; }
   if (!feed.ts || (autoAllowed() && isStale(feed.ts))) refreshFeed(cat, false);
+}
+
+/* 지역 하위 탭 전환 — 해당 지역 피드·주요뉴스·캐시로 완전히 교체한다 */
+function setRegionSub(sub) {
+  if (currentCat !== 'region') return;
+  if (sub !== 'all') {
+    var ok = onRegions().some(function (r) { return r.query === sub; });
+    if (!ok) return;
+  }
+  if (regionSub === sub) return;
+  regionSub = sub;
+  heroScrollLeft = 0;
+  feedSeq++;               // 이전 하위 탭에서 진행 중이던 요청 결과가 섞이지 않도록 무효화
+  var key = feedKeyFor('region');
+  loadFeedForKey(key);
+  render(false);
+  var v = $('#view'); if (v) v.scrollTop = 0;
+  if (!feed.ts || (autoAllowed() && isStale(feed.ts))) refreshFeed('region', false);
+  else setTimeout(NATIVE ? scheduleNativeEnrich : scheduleWebEnrich, 60);
+}
+
+/* 지역 추가·제거·ON/OFF·순서 변경 뒤 현재 하위 탭과 피드를 맞춘다.
+   선택 중이던 하위 탭이 사라졌으면 첫 번째 활성 하위 탭으로 자동 이동한다. */
+function syncRegionFeedAfterChange(oldKey, dataChanged) {
+  if (currentCat !== 'region') { render(true); return; }
+  var rgs = onRegions();
+  if (regionSub === 'all') {
+    if (!rgs.length) regionSub = null;
+  } else if (!regionSub || !rgs.some(function (r) { return r.query === regionSub; })) {
+    regionSub = rgs.length ? rgs[0].query : null;
+  }
+  var key = feedKeyFor('region');
+  if (key !== oldKey) {
+    feedSeq++;
+    heroScrollLeft = 0;
+    loadFeedForKey(key);
+    if (!rgs.length) feed.error = 'no-regions';
+    render(true);
+    if (rgs.length && (!feed.ts || (autoAllowed() && isStale(feed.ts)))) refreshFeed('region', false);
+    return;
+  }
+  render(true);
+  if (dataChanged && rgs.length && key === 'region:all') refreshFeed('region', false);
 }
 
 function ensureCurrentCat() {
@@ -1493,10 +1626,11 @@ function ensureCurrentCat() {
   if (vis.indexOf(currentCat) !== -1) return;
   var cat = vis.length ? vis[0] : 'all';
   currentCat = cat;
+  if (cat === 'region') { regionSub = null; ensureRegionSub(); }
   heroScrollLeft = 0;
-  feed = { tab: cat, items: [], ts: 0, loading: false, error: null };
-  var cache = state.feedCache && state.feedCache[cat];
-  if (cache && cache.items) { feed.items = cleanFeedClusters(cache.items); feed.ts = cache.ts; }
+  feedSeq++;
+  var key = feedKeyFor(cat);
+  loadFeedForKey(key);
   if (currentTab === 'home' && (!feed.ts || (autoAllowed() && isStale(feed.ts)))) refreshFeed(cat, false);
 }
 
@@ -1697,6 +1831,206 @@ function bindCatModalDrag() {
     ensureCurrentCat();
     render(true);
     if (modal && modal.type === 'cats') renderModal();
+  }
+  list.addEventListener('pointerup', end);
+  list.addEventListener('pointercancel', end);
+}
+
+/* ================================================================
+   지역 하위 탭 순서 · ON/OFF (드래그 · 모달 목록)
+   ================================================================ */
+var regDrag = null;
+var regDragJustEnded = false;
+var regBarPress = null;
+var regRowDrag = null;
+
+/** 표시 중인 지역(하위 탭)의 순서만 바꾼다. OFF 지역은 원래 자리에 그대로 둔다. */
+function reorderRegionsByVisibleOrder(visQueries) {
+  var byQ = {}, out = [], k = 0;
+  state.regions.forEach(function (r) { if (r.on !== false && r.query) byQ[r.query] = r; });
+  state.regions.forEach(function (r) {
+    if (r.on !== false && r.query) {
+      var q = visQueries[k++];
+      out.push(byQ[q] || r);
+    } else out.push(r);
+  });
+  state.regions = out;
+}
+
+function bindRegSubbarDrag() {
+  var bar = $('#regSubbar');
+  if (!bar) return;
+  function cancelPress() {
+    if (regBarPress && regBarPress.timer) clearTimeout(regBarPress.timer);
+    if (regBarPress && regBarPress.chip) regBarPress.chip.classList.remove('pressing');
+    regBarPress = null;
+  }
+  bar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  bar.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (regDrag) return;
+    var chip = e.target.closest ? e.target.closest('.reg-chip') : null;
+    if (!chip || chip.classList.contains('add') || chip.classList.contains('all')) return;
+    cancelPress();
+    chip.classList.add('pressing');
+    var press = { chip: chip, x: e.clientX, y: e.clientY, pid: e.pointerId, timer: null };
+    press.timer = setTimeout(function () {
+      press.timer = null;
+      if (regBarPress !== press) return;
+      regBarPress = null;
+      beginRegDrag(bar, chip, press.pid);
+    }, 350);
+    regBarPress = press;
+  });
+  bar.addEventListener('pointermove', function (e) {
+    if (regDrag) {
+      if (e.cancelable) e.preventDefault();
+      moveRegDrag(e.clientX);
+      return;
+    }
+    if (!regBarPress) return;
+    if (Math.abs(e.clientX - regBarPress.x) > 8 || Math.abs(e.clientY - regBarPress.y) > 8) cancelPress();
+  });
+  bar.addEventListener('pointerup', function () {
+    if (regDrag) { finishRegDrag(false); return; }
+    cancelPress();
+  });
+  bar.addEventListener('pointercancel', function () {
+    if (regDrag) finishRegDrag(true); else cancelPress();
+  });
+  bar.addEventListener('pointerleave', function () { if (!regDrag && regBarPress) cancelPress(); });
+  bar.addEventListener('touchmove', function (e) { if (regDrag && e.cancelable) e.preventDefault(); }, { passive: false });
+}
+
+function beginRegDrag(bar, chip, pid) {
+  $$('#regSubbar .reg-chip.pressing').forEach(function (c) { c.classList.remove('pressing'); });
+  chip.classList.add('dragging');
+  document.body.classList.add('reg-dragging');
+  regDrag = { bar: bar, chip: chip, q: chip.getAttribute('data-q'), pid: pid, orig: onRegions().map(function (r) { return r.query; }) };
+  try { chip.setPointerCapture(pid); } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+}
+
+function moveRegDrag(x) {
+  var d = regDrag;
+  if (!d) return;
+  var bar = d.bar, dragged = d.chip;
+  var rb = bar.getBoundingClientRect();
+  if (x < rb.left + 26) bar.scrollLeft -= 10; else if (x > rb.right - 26) bar.scrollLeft += 10;
+  var chips = $$('#regSubbar .reg-chip:not(.all):not(.add)');
+  var allTab = bar.querySelector('.reg-chip.all');
+  var target = null;
+  for (var i = 0; i < chips.length; i++) {
+    var c = chips[i];
+    if (c === dragged) continue;
+    var r = c.getBoundingClientRect();
+    if (x < r.left + r.width / 2) { target = c; break; }
+  }
+  if (target) {
+    if (dragged.nextElementSibling !== target) bar.insertBefore(dragged, target);
+  } else if (allTab) {
+    if (dragged.nextElementSibling !== allTab) bar.insertBefore(dragged, allTab);
+  } else if (bar.lastElementChild !== dragged) {
+    bar.appendChild(dragged);
+  }
+  var qs = $$('#regSubbar .reg-chip:not(.all):not(.add)').map(function (c) { return c.getAttribute('data-q'); });
+  reorderRegionsByVisibleOrder(qs);
+}
+
+function finishRegDrag(cancelled) {
+  var d = regDrag;
+  if (!d) return;
+  regDrag = null;
+  d.chip.classList.remove('dragging');
+  document.body.classList.remove('reg-dragging');
+  try { d.chip.releasePointerCapture(d.pid); } catch (e) {}
+  if (cancelled) {
+    reorderRegionsByVisibleOrder(d.orig);
+    render(true);
+    return;
+  }
+  var after = onRegions().map(function (r) { return r.query; }).join(',');
+  saveState(true);
+  regDragJustEnded = true;
+  setTimeout(function () { regDragJustEnded = false; }, 420);
+  if (after !== d.orig.join(',')) toast('지역 순서를 저장했어요');
+}
+
+function toggleRegionOn(q) {
+  var r = state.regions.filter(function (x) { return x.query === q; })[0];
+  if (!r) return;
+  var oldKey = currentCat === 'region' ? feed.key : null;
+  r.on = !(r.on !== false);
+  saveState();
+  if (modal && modal.type === 'regions') refreshRegionModalInPlace();
+  syncRegionFeedAfterChange(oldKey, true);
+}
+
+function moveRegion(q, dir) {
+  var i = -1;
+  for (var k = 0; k < state.regions.length; k++) if (state.regions[k].query === q) { i = k; break; }
+  var j = i + dir;
+  if (i < 0 || j < 0 || j >= state.regions.length) return;
+  var tmp = state.regions[i]; state.regions[i] = state.regions[j]; state.regions[j] = tmp;
+  saveState(true);
+  var oldKey = currentCat === 'region' ? feed.key : null;
+  if (modal && modal.type === 'regions') refreshRegionModalInPlace();
+  syncRegionFeedAfterChange(oldKey, false);
+  toast('지역 순서를 저장했어요');
+}
+
+/* 지역 선택 모달 상단 목록 — ≡ 손잡이로 끌어 순서를 바꾼다(컨테이너에 한 번만 위임 등록). */
+function bindRegionModalDrag() {
+  var list = $('#regionSelected');
+  if (!list || list._regDragBound) return;
+  list._regDragBound = true;
+  list.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var handle = e.target.closest ? e.target.closest('.reg-handle') : null;
+    if (!handle) return;
+    var row = handle.closest('.reg-row');
+    if (!row) return;
+    e.preventDefault();
+    regRowDrag = { row: row, pid: e.pointerId, list: list, orig: state.regions.map(function (r) { return r.query; }) };
+    row.classList.add('dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch (ex) {}
+  });
+  list.addEventListener('pointermove', function (e) {
+    var d = regRowDrag;
+    if (!d) return;
+    if (e.cancelable) e.preventDefault();
+    var scroller = d.list.closest('.sheet-scroll');
+    if (scroller) {
+      var sr = scroller.getBoundingClientRect();
+      if (e.clientY < sr.top + 34) scroller.scrollTop -= 10; else if (e.clientY > sr.bottom - 34) scroller.scrollTop += 10;
+    }
+    var rows = $$('#regionSelected .reg-row');
+    var target = null;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r === d.row) continue;
+      var rc = r.getBoundingClientRect();
+      if (e.clientY < rc.top + rc.height / 2) { target = r; break; }
+    }
+    if (target) {
+      if (d.row.nextElementSibling !== target) d.list.insertBefore(d.row, target);
+    } else if (d.list.lastElementChild !== d.row) {
+      d.list.appendChild(d.row);
+    }
+    var qs = $$('#regionSelected .reg-row[data-reg-on="1"]').map(function (row) { return row.getAttribute('data-reg-q'); });
+    reorderRegionsByVisibleOrder(qs);
+  });
+  function end() {
+    var d = regRowDrag;
+    if (!d) return;
+    regRowDrag = null;
+    d.row.classList.remove('dragging');
+    saveState(true);
+    var after = state.regions.map(function (r) { return r.query; }).join(',');
+    if (after !== d.orig.join(',')) toast('지역 순서를 저장했어요');
+    var oldKey = currentCat === 'region' ? feed.key : null;
+    if (modal && modal.type === 'regions') refreshRegionModalInPlace();
+    syncRegionFeedAfterChange(oldKey, false);
   }
   list.addEventListener('pointerup', end);
   list.addEventListener('pointercancel', end);
@@ -2080,8 +2414,12 @@ function applySlideImage(idx, it, url) {
   it.image = url;
   state.enrich[it.id] = Object.assign(state.enrich[it.id] || {}, { image: url });
   saveState();
-  var slide = document.querySelector('#heroTrack .hero-slide[data-idx="' + idx + '"]');
-  if (!slide) return;
+  var slide = null;
+  var nowSlides = $$('#heroTrack .hero-slide');
+  for (var si = 0; si < nowSlides.length; si++) {
+    if (nowSlides[si].getAttribute('data-id') === it.id) { slide = nowSlides[si]; break; }
+  }
+  if (!slide) return; // 다른 탭·하위 탭으로 바뀌었으면 잘못된 슬라이드에 넣지 않는다
   var img = slide.querySelector('.hero-img');
   if (img) { img.src = url; img.style.opacity = 1; img.onload = function () { slide.classList.remove('noimg'); }; img.onerror = function () { img.style.opacity = 0; slide.classList.add('noimg'); }; return; }
   // 사진이 없어 텍스트 카드로 보이던 히어로에 사진을 채운다(로드되면 텍스트-온-사진 스타일로 전환)
@@ -2389,12 +2727,17 @@ window.__unewsBackup = function (ok, text) {
     next.sources = Object.assign({}, d.sources, data.sources || {});
     next.cats = normalizeCats(data.cats);   // 예전 백업(v1.0.0)에는 cats 가 없다 → 새 ‘정치’ 자동 삽입
     if (!Array.isArray(next.keywords) || !Array.isArray(next.scraps)) throw new Error('bad');
+    if (!Array.isArray(next.regions)) next.regions = [];
+    if (!next.feedCache || typeof next.feedCache !== 'object') next.feedCache = {};
+    if (!next.enrich || typeof next.enrich !== 'object') next.enrich = {};
     state = next;
     saveState(true);
     applySettings();
     ensureCurrentCat();
+    if (currentCat === 'region') { regionSub = null; ensureRegionSub(); feedSeq++; loadFeedForKey(feedKeyFor('region')); }
     toast('백업을 불러왔어요 (키워드 ' + state.keywords.length + '개 · 스크랩 ' + state.scraps.length + '건)');
     render(true);
+    if (currentTab === 'home' && currentCat === 'region' && onRegions().length && (!feed.ts || (autoAllowed() && isStale(feed.ts)))) refreshFeed('region', false);
   } catch (e) {
     toast('백업 파일을 읽지 못했어요. U-뉴스에서 내보낸 JSON 파일인지 확인해 주세요.');
   }
@@ -2419,9 +2762,14 @@ window.__unewsBack = function () {
    렌더링 — 공통
    ================================================================ */
 var tabScroll = {};
+function viewKeyFor(tab) {
+  if (tab !== 'home') return tab + ':';
+  if (currentCat === 'region') return 'home:region:' + (ensureRegionSub() || '');
+  return 'home:' + currentCat;
+}
 function render(keepScroll) {
   var view = $('#view');
-  var key = currentTab + ':' + (currentTab === 'home' ? currentCat : '');
+  var key = viewKeyFor(currentTab);
   if (view && keepScroll) tabScroll[key] = view.scrollTop;
 
   if (currentTab === 'home') renderHome();
@@ -2453,7 +2801,7 @@ function switchTab(tab) {
   if (currentTab === tab) return;
   currentTab = tab;
   render(false);
-  var v = $('#view'); if (v) v.scrollTop = tabScroll[tab + ':' + (tab === 'home' ? currentCat : '')] || 0;
+  var v = $('#view'); if (v) v.scrollTop = tabScroll[viewKeyFor(tab)] || 0;
   if (tab === 'home') maybeAutoRefresh(false);
 }
 
@@ -2464,10 +2812,9 @@ function sourceLabel(it) { return SOURCE_SHORT[it.source] || it.source || '뉴�
 
 function heroTitleFor(cat) {
   if (cat === 'region') {
-    var rgs = onRegions().map(function (r) { return r.name; });
-    if (rgs.length === 1) return rgs[0] + ' 주요뉴스';
-    if (rgs.length > 1) return rgs[0] + ' 외 ' + (rgs.length - 1) + '곳 주요뉴스';
-    return '지역뉴스 주요뉴스';
+    if (!onRegions().length) return '지역뉴스 주요뉴스';
+    if (regionSub === 'all') return '지역 전체 주요뉴스';
+    return regionSubLabel(ensureRegionSub()) + ' 주요뉴스';
   }
   if (cat === 'kw') {
     var kws = onKeywords().map(function (k) { return k.text.trim(); });
@@ -2478,7 +2825,10 @@ function heroTitleFor(cat) {
   return map[cat] || '주요뉴스';
 }
 function heroHintFor(cat) {
-  if (cat === 'region') return '선택한 지역 주요 기사 · 옆으로 넘겨보세요';
+  if (cat === 'region') {
+    if (regionSub === 'all') return '선택한 모든 지역 주요 기사 · 옆으로 넘겨보세요';
+    return regionSubLabel(ensureRegionSub()) + ' 지역 주요 기사 · 옆으로 넘겨보세요';
+  }
   if (cat === 'kw') return '구독 키워드 주요 기사 · 옆으로 넘겨보세요';
   return catLabel(cat) + ' 탭의 주요 기사 · 옆으로 넘겨보세요';
 }
@@ -2510,7 +2860,7 @@ function heroHtml() {
   var dots = slides.map(function (s, i) {
     return '<button class="hero-dot ' + (i === 0 ? 'on' : '') + '" data-act="hero-dot" data-i="' + i + '" aria-label="' + (i + 1) + '번째 주요뉴스"></button>';
   }).join('');
-  return '<section class="hero-sec" data-cat="' + esc(currentCat) + '" aria-label="' + esc(hTitle) + '">' +
+  return '<section class="hero-sec" data-cat="' + esc(currentCat) + '" data-sub="' + esc(currentCat === 'region' ? (regionSub || '') : '') + '" aria-label="' + esc(hTitle) + '">' +
     '<div class="hero-head"><span class="hero-title" id="heroTitle">' + esc(hTitle) + '</span><span class="hero-hint" id="heroHint">' + esc(heroHintFor(currentCat)) + '</span></div>' +
     '<div class="hero-track" id="heroTrack">' + slidesHtml + '</div>' +
     '<div class="hero-dots" id="heroDots">' + dots + '</div></section>';
@@ -2610,6 +2960,21 @@ function regionChipsHtml() {
     '<button class="kw-chip add" data-act="open-regions">' + ICON.plus + ' 지역 선택</button></div>';
 }
 
+/* 지역뉴스 탭 상단의 하위 지역 탭 바 — 선택 지역별 독립 탭 + ‘지역 전체’ + ‘+ 지역’ */
+function regionSubBarHtml() {
+  if (currentCat !== 'region') return '';
+  var rgs = onRegions();
+  if (!rgs.length) return '';
+  ensureRegionSub();
+  var labels = regionSubLabels();
+  var html = rgs.map(function (r) {
+    return '<button class="reg-chip' + (regionSub === r.query ? ' on' : '') + '" data-act="region-sub" data-q="' + esc(r.query) + '" aria-label="' + esc(labels[r.query] || r.name) + ' 지역뉴스">' + esc(labels[r.query] || r.name) + '</button>';
+  }).join('');
+  html += '<button class="reg-chip all' + (regionSub === 'all' ? ' on' : '') + '" data-act="region-sub" data-q="all">지역 전체</button>';
+  html += '<button class="reg-chip add" data-act="open-regions" aria-label="지역 추가">+ 지역</button>';
+  return '<div class="subbar" id="regSubbar" role="tablist" aria-label="지역 하위 탭">' + html + '</div>';
+}
+
 function catBarHtml() {
   return '<div class="catbar" id="catbar">' + visibleCats().map(function (c) {
     return '<button class="cat-chip ' + (currentCat === c.id ? 'on' : '') + '" data-act="cat" data-cat="' + c.id + '">' + esc(catLabel(c.id)) + '</button>';
@@ -2643,10 +3008,11 @@ function renderHome() {
     '</div>';
 
   var catHtml = catBarHtml();
+  var subHtml = regionSubBarHtml();
 
   var ctx = '';
   if (currentCat === 'all' || currentCat === 'kw') ctx += kwChipsHtml();
-  if (currentCat === 'all' || currentCat === 'region') ctx += regionChipsHtml();
+  if (currentCat === 'all') ctx += regionChipsHtml(); // 지역뉴스 탭은 하위 지역 탭 바로 대체
   if (ctx) ctx = '<div class="ctx-wrap">' + ctx + '</div>';
 
   var hero = heroHtml();
@@ -2667,9 +3033,10 @@ function renderHome() {
     note = '';
   }
 
-  $('#view').innerHTML = bannerHtml() + catHtml + hero + ctx + '<div id="feedList">' + listHtml + '</div>' + note;
+  $('#view').innerHTML = bannerHtml() + catHtml + subHtml + hero + ctx + '<div id="feedList">' + listHtml + '</div>' + note;
   bindHeroScroll();
   bindCatbarDrag();
+  bindRegSubbarDrag();
   var v = $('#view');
   if (v && !v._scrollBound) {
     v._scrollBound = true;
@@ -2974,6 +3341,7 @@ function renderModal() {
   else if (modal.type === 'update') root.innerHTML = updateModalHtml();
   root.classList.add('open');
   if (modal.type === 'cats') bindCatModalDrag();
+  if (modal.type === 'regions') bindRegionModalDrag();
 }
 
 function articleModalHtml() {
@@ -3045,11 +3413,24 @@ function keywordModalHtml() {
     '</div></div>';
 }
 
-function regionModalHtml() {
-  var selHtml = state.regions.length ? state.regions.map(function (r) {
-    return '<span class="sel-chip">' + esc(r.name) + '<button data-act="region-toggle" data-name="' + esc(r.name) + '" data-q="' + esc(r.query) + '" aria-label="빼기">' + ICON.close + '</button></span>';
-  }).join('') : '<span class="muted" style="font-size:.78rem">아직 선택한 지역이 없어요</span>';
+/* 지역 선택 모달 상단의 선택 목록 — ≡ 손잡이·ON/OFF 스위치·▲▼·제거 */
+function regionSelListHtml() {
+  if (!state.regions.length) return '<span class="muted" style="font-size:.78rem;padding:6px 2px">아직 선택한 지역이 없어요</span>';
+  var total = state.regions.length;
+  return state.regions.map(function (r, i) {
+    var on = r.on !== false;
+    return '<div class="reg-row' + (on ? '' : ' off') + '" data-reg-q="' + esc(r.query) + '" data-reg-on="' + (on ? '1' : '0') + '">' +
+      '<span class="reg-handle" role="button" aria-label="' + esc(r.name) + ' 순서 바꾸기 손잡이">≡</span>' +
+      '<span class="reg-row-label">' + esc(r.name) + '</span>' +
+      '<button class="switch ' + (on ? 'on' : '') + '" role="switch" aria-checked="' + on + '" data-act="region-on" data-q="' + esc(r.query) + '" aria-label="' + esc(r.name) + ' 표시 켜기/끄기"><span class="knob"></span></button>' +
+      '<button class="cat-arrow up" data-act="region-up" data-q="' + esc(r.query) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="' + esc(r.name) + ' 위로">' + ICON.chevron + '</button>' +
+      '<button class="cat-arrow down" data-act="region-down" data-q="' + esc(r.query) + '"' + (i === total - 1 ? ' disabled' : '') + ' aria-label="' + esc(r.name) + ' 아래로">' + ICON.chevron + '</button>' +
+      '<button class="icon-btn small" data-act="region-toggle" data-name="' + esc(r.name) + '" data-q="' + esc(r.query) + '" aria-label="' + esc(r.name) + ' 빼기">' + ICON.close + '</button>' +
+      '</div>';
+  }).join('');
+}
 
+function regionModalHtml() {
   var secs = REGION_ORDER.map(function (sido) {
     var short = REGION_SHORT[sido];
     var sidoOn = state.regions.some(function (r) { return r.name === sido; });
@@ -3067,8 +3448,8 @@ function regionModalHtml() {
     '<div class="sheet" role="dialog" aria-modal="true" style="height:88dvh"><div class="sheet-handle"></div>' +
     '<div class="sheet-head"><div class="sheet-title">지역뉴스 선택</div><button class="btn small primary" data-act="close-refresh">완료</button></div>' +
     '<div class="sheet-scroll">' +
-    '<div class="selected-bar" id="regionSelected">' + selHtml + '</div>' +
-    '<div class="set-d" style="margin:6px 0 2px">여러 지역을 한 번에 고를 수 있어요. 고른 지역마다 뉴스를 모아요.</div>' +
+    '<div class="selected-bar reg-sel-list" id="regionSelected">' + regionSelListHtml() + '</div>' +
+    '<div class="set-d" style="margin:6px 0 2px">≡ 손잡이를 누른 채 위아래로 끌거나 ▲▼로 순서를 바꾸고, 스위치로 하위 탭 표시를 켜고 끌 수 있어요. 고른 순서가 지역뉴스 하위 탭 순서가 돼요.</div>' +
     '<div id="regionList">' + secs + '</div>' +
     '</div></div>';
 }
@@ -3228,23 +3609,20 @@ function refreshKeywordModal() {
 }
 
 function toggleRegion(name, q) {
+  var oldKey = currentCat === 'region' ? feed.key : null;
   var idx = -1;
   for (var i = 0; i < state.regions.length; i++) if (state.regions[i].name === name) { idx = i; break; }
   if (idx >= 0) state.regions.splice(idx, 1);
   else state.regions.push({ name: name, query: q, on: true });
   saveState();
   if (modal && modal.type === 'regions') refreshRegionModalInPlace();
-  render(true);
+  syncRegionFeedAfterChange(oldKey, true);
 }
 
-/** 지역 선택 시트를 맨 위로 되돌리지 않고 선택 상태만 갱신한다. */
+/** 지역 선택 시트를 맨 위로 되돌리지 않고 선택 목록·칩 상태만 갱신한다. */
 function refreshRegionModalInPlace() {
   var sel = $('#regionSelected');
-  if (sel) {
-    sel.innerHTML = state.regions.length ? state.regions.map(function (r) {
-      return '<span class="sel-chip">' + esc(r.name) + '<button data-act="region-toggle" data-name="' + esc(r.name) + '" data-q="' + esc(r.query) + '" aria-label="빼기">' + ICON.close + '</button></span>';
-    }).join('') : '<span class="muted" style="font-size:.78rem">아직 선택한 지역이 없어요</span>';
-  }
+  if (sel) { sel.innerHTML = regionSelListHtml(); bindRegionModalDrag(); }
   $$('#regionList .rchip').forEach(function (b) {
     var n = b.getAttribute('data-name');
     b.classList.toggle('on', state.regions.some(function (r) { return r.name === n; }));
@@ -3349,6 +3727,10 @@ function handleAct(act, el, e) {
   switch (act) {
     case 'tab': switchTab(el.getAttribute('data-tab')); break;
     case 'cat': if (catDragJustEnded) break; setCat(el.getAttribute('data-cat')); break;
+    case 'region-sub': if (regDragJustEnded) break; setRegionSub(el.getAttribute('data-q')); break;
+    case 'region-on': toggleRegionOn(el.getAttribute('data-q')); break;
+    case 'region-up': moveRegion(el.getAttribute('data-q'), -1); break;
+    case 'region-down': moveRegion(el.getAttribute('data-q'), 1); break;
     case 'open-cats': openModal({ type: 'cats' }); break;
     case 'cat-toggle': toggleCatOn(el.getAttribute('data-id')); break;
     case 'cat-up': moveCat(el.getAttribute('data-id'), -1); break;
@@ -3428,8 +3810,9 @@ function handleAct(act, el, e) {
     }
     case 'kw-toggle-region': {
       var q = el.getAttribute('data-q');
-      var r = state.regions.filter(function (x) { return x.query === q; })[0];
-      if (r) { r.on = r.on === false; saveState(); render(true); if (currentTab === 'home' && (currentCat === 'region' || currentCat === 'all')) refreshFeed(currentCat, false); }
+      var wasRegionTab = currentCat === 'region';
+      toggleRegionOn(q);
+      if (currentTab === 'home' && !wasRegionTab && currentCat === 'all') refreshFeed('all', false);
       break;
     }
     case 'kw-del': removeKeyword(el.getAttribute('data-text')); break;
@@ -3448,7 +3831,8 @@ function handleAct(act, el, e) {
     case 'close-refresh': {
       closeModal();
       render(true);
-      if (currentTab === 'home' && (currentCat === 'region' || currentCat === 'all')) refreshFeed(currentCat, false);
+      if (currentTab === 'home' && currentCat === 'all') refreshFeed('all', false);
+      else if (currentTab === 'home' && currentCat === 'region' && !feed.ts && !feed.loading && onRegions().length) refreshFeed('region', false);
       break;
     }
     case 'open-mutes': openModal({ type: 'mutes' }); break;
@@ -3628,8 +4012,8 @@ function init() {
   applySettings();
   // 앱을 새로 시작하면 현재 순서상 맨 앞의 표시 탭을 기본으로 연다
   currentCat = firstVisibleCat();
-  var cache = state.feedCache && state.feedCache[currentCat];
-  if (cache && cache.items) { feed = { tab: currentCat, items: cleanFeedClusters(cache.items), ts: cache.ts, loading: false, error: null }; }
+  if (currentCat === 'region') { regionSub = null; ensureRegionSub(); } // 지역뉴스면 첫 번째 활성 하위 탭
+  loadFeedForKey(feedKeyFor(currentCat));
   render();
   maybeAutoRefresh(true);
   // 앱 시작 시 백그라운드 업데이트 확인(기본 ON) — 새 버전이 있으면 홈 위 배너로 알림
